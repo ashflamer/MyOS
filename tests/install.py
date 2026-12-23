@@ -91,6 +91,8 @@ try:
     check("typing the password starts the desktop", code == 0, text)
     time.sleep(12)
     subprocess.run(["import", "-window", "root", str(out / "installed-desktop.png")], check=False)
+    code, text = vm.run("cat /home/asha/.local/state/myos/session.log; cat /var/lib/sddm/state.conf")
+    check("MyOS was preselected, not plain Hyprland", "session: " in text, text)
     code, text = vm.run("for p in waybar qs swaync; do pgrep -u asha -f \"(^|/)$p( |$)\" >/dev/null || echo missing $p; done")
     check("bar, dock and notifications run", text == "", text)
     code, text = vm.run("pacman -Q myos-desktop myos-theme wine vulkan-swrast && ! grep -q '^\\[myos\\]' /etc/pacman.conf && pacman -Sy >/dev/null && echo fine; pacman-conf --repo-list | sort | uniq -d")

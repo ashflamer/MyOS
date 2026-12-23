@@ -64,6 +64,7 @@ jobs:
           set -x
           pacman -Q myos-desktop myos-theme mpvpaper wine
           systemctl is-enabled sddm NetworkManager
+          grep -qx 'Session=/usr/share/wayland-sessions/myos.desktop' /var/lib/sddm/state.conf
           grep -qx '# mine' /home/asha/.config-before-myos-*/kitty/kitty.conf
           grep -qx -e '-- mine' /home/asha/.config/hypr/user.lua
           [ -z "$(find /home/asha/.config ! -user asha)" ]

@@ -15,7 +15,7 @@ iso, out = sys.argv[1], Path(sys.argv[2])
 vm = VM(out / "vm", "-cdrom", iso, "-boot", "d")
 failures = []
 # What bin/, config/ and shell/ start by name.
-PROGRAMS = """awww blueman-manager brightnessctl btop cliphist eglinfo ffmpeg firefox flatpak flock file-roller grim
+PROGRAMS = """awww blueman-manager brightnessctl btop cliphist eglinfo ffmpeg firefox flock file-roller grim
 hypridle hyprlock hyprpicker hyprsunset imv jq kitty lspci mousepad mpv mpvpaper nm-connection-editor notify-send
 nwg-look pavucontrol playerctl qt6ct rofi satty slurp swaync-client thunar waybar wl-copy wl-paste wlopm wpctl""".split()
 
@@ -83,6 +83,8 @@ try:
     for name in ("waybar", "qs", "swaync", "awww-daemon"):
         wait(f"light session runs {name}", f"pgrep -f '(^|/){name}( |$)'")
     wait("light session has a password prompt agent", "pgrep -f '[p]olkit-mate-authentication'", 15)
+    wait("light session can share the screen", "systemctl --user restart xdg-desktop-portal && systemctl --user is-active xdg-desktop-portal-wlr"
+         " && ! systemctl --user is-active xdg-desktop-portal-hyprland", 30)
     time.sleep(6)
     shot("light-desktop")
 

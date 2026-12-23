@@ -21,6 +21,7 @@
     "format": "{class}",
     "rewrite": {
       "": "Desktop",
+      "polkit-.*": "Password",
       "org\\.mozilla\\.(.*)": "$1",
       "(?:.*\\.)?([^.]+)": "$1"
     },

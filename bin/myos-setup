@@ -60,6 +60,14 @@ for unit in sddm.service NetworkManager.service bluetooth.service power-profiles
     systemctl enable "$unit" 2>/dev/null || echo "Skipped $unit (not installed)"
 done
 for user; do setup_user "$user"; done
+# Preselect MyOS on the login screen, unless one of its sessions was used last.
+# SDDM would otherwise offer plain Hyprland, which has no fallback for weak GPUs.
+state=$(getent passwd sddm | cut -d: -f6)
+if [[ -n $state ]] && ! grep -qs '^Session=.*/myos' "$state/state.conf"; then
+    install -d -m 750 -o sddm -g sddm "$state"
+    printf '[Last]\nSession=/usr/share/wayland-sessions/myos.desktop\nUser=%s\n' "$1" > "$state/state.conf"
+    chown sddm:sddm "$state/state.conf"
+fi
 if command -v flatpak >/dev/null; then
     flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo ||
         echo "Could not reach Flathub; add it later with: flatpak remote-add flathub https://dl.flathub.org/repo/flathub.flatpakrepo"

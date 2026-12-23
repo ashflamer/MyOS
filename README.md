@@ -27,7 +27,7 @@ light session that looks the same and skips the effects.
    If the screen stays black, restart and pick **MyOS (safe graphics)**.
 4. Connect to the internet and click **Install MyOS** in the dock. Choose a disk
    and a user, then *Install*.
-5. Restart, and pick **MyOS** on the login screen.
+5. Restart and log in. The session, shown at the bottom left, should say **MyOS**.
 
 ### On an existing Arch installation
 

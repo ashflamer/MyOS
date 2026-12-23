@@ -24,10 +24,10 @@ case ${1:-spotlight} in
 
     wallpaper)
         pick=$(myos-wallpaper list | while read -r file; do
-            icon=$file
-            case $file in *.mp4|*.webm|*.mkv|*.mov) icon=thumbnail://$file ;; esac
-            printf '%s\0icon\x1f%s\x1finfo\x1f%s\n' "$(basename "${file%.*}")" "$icon" "$file"
-        done | choose "Wallpaper" -format i -theme-str 'listview { columns: 3; lines: 3; } element { orientation: vertical; } element-icon { size: 150px; } element-text { horizontal-align: 0.5; } window { width: 760px; }') || exit 0
+            icon=$file name=$(basename "${file%.*}")
+            case $file in *.mp4|*.webm|*.mkv|*.mov) icon=thumbnail://$file name+=" (live)" ;; esac
+            printf '%s\0icon\x1f%s\x1finfo\x1f%s\n' "$name" "$icon" "$file"
+        done | choose "Wallpaper" -format i -theme-str 'listview { columns: 3; lines: 3; fixed-columns: true; flow: horizontal; } element { orientation: vertical; } element-icon { size: 150px; } element-text { horizontal-align: 0.5; } window { width: 760px; }') || exit 0
         mapfile -t files < <(myos-wallpaper list)
         myos-wallpaper set "${files[$pick]}" ;;
 
