@@ -97,16 +97,6 @@ try:
     code, text = user("hyprctl monitors -j | jq -r '.[0] | \"\\(.width)x\\(.height)\"'")
     check("screen has the size of the VM window", text == f"{vm.WIDTH}x{vm.HEIGHT}", text)
     time.sleep(5)
-    # TEMPORARY: is it new_render_scheduling that freezes the screen?
-    for value in ("false", "true", "false", "true", "false"):
-        user(f"hyprctl eval 'hl.config({{ render = {{ new_render_scheduling = {value} }} }})'")
-        time.sleep(3)
-        times = []
-        for _ in range(3):
-            started = time.time()
-            code, _text = user("timeout -k 1 12 grim -t png /tmp/x.png")
-            times.append(f"{time.time() - started:.1f}{'' if code == 0 else ' HUNG'}")
-        print(f"     new_render_scheduling={value}: {times}", flush=True)
     shot("desktop")
 
     vm.key("meta_l+spc")
@@ -127,18 +117,17 @@ try:
     shot("power-menu")
     vm.key("esc")
     time.sleep(1)
-    print(user("rofi -theme launchpad -dump-theme | grep -A9 '^entry'")[1])
-
-    user("""hyprctl dispatch 'hl.dsp.exec_cmd("pkexec true")'""")
+    user("""hyprctl dispatch 'hl.dsp.exec_cmd("pkexec true > /tmp/pkexec.log 2>&1")'""")
     wait("a password prompt opens", "hyprctl clients -j | jq -e 'any(.class | test(\"polkit\"))'", 20)
     time.sleep(2)
     shot("password")
+    print(vm.run("cat /tmp/pkexec.log; hyprctl clients | grep class; journalctl -b --no-pager -o cat | grep -i polkit | tail -20; id live; loginctl list-sessions; ls -la /usr/bin/pkexec; ps aux | grep -i olkit")[1])  # TEMPORARY
     vm.key("esc")
     time.sleep(1)
 
     vm.key("meta_l+ret")
     wait("Super+Return opens a terminal", "hyprctl clients -j | jq -e 'any(.class == \"kitty\")'", 30)
-    time.sleep(1)
+    time.sleep(4)
     vm.type("fastfetch")
     vm.key("ret")
     time.sleep(1.5)
@@ -183,6 +172,9 @@ try:
     vm.key("meta_l+1")
     time.sleep(1)
     vm.key("meta_l+n")
+    if not wait("Super+N opens the control centre", "hyprctl layers -j | grep -q swaync-control-center", 8):
+        print(user("pgrep -a swaync; swaync-client -t -sw; echo exit $?; sleep 1; hyprctl layers -j | grep namespace; "
+                   "pkill -x swaync; timeout 6 swaync 2>&1 & sleep 2; swaync-client -t -sw; sleep 1; hyprctl layers -j | grep namespace; wait")[1])  # TEMPORARY
     time.sleep(2)
     shot("control-centre")
     vm.key("meta_l+n")

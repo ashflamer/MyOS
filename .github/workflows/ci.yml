@@ -39,3 +39,33 @@ jobs:
           shellcheck -x bin/* install.sh pkg/build.sh iso/build.sh iso/airootfs/usr/local/bin/* .github/*.sh
           tests/tier.sh
           for f in config/swaync/config.json config/myos/shell.json; do jq empty "$f"; done
+
+  install-script:
+    name: install.sh on a plain Arch
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm git sudo base-devel >/dev/null
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: Install, change a setting, install again
+        run: |
+          useradd -m -G wheel asha
+          echo 'asha ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/asha
+          chown -R asha .
+          mkdir -p /home/asha/.config/kitty && echo '# mine' > /home/asha/.config/kitty/kitty.conf && chown -R asha /home/asha/.config
+          run() { su asha -c ./install.sh > install.log 2>&1 || { tail -40 install.log; echo "::error::$(tail -20 install.log | cut -c1-200 | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }; tail -15 install.log; }
+          run
+          echo '-- mine' >> /home/asha/.config/hypr/user.lua
+          run
+      - name: Check the result
+        run: |
+          set -x
+          pacman -Q myos-desktop myos-theme mpvpaper wine
+          systemctl is-enabled sddm NetworkManager
+          grep -qx '# mine' /home/asha/.config-before-myos-*/kitty/kitty.conf
+          grep -qx -e '-- mine' /home/asha/.config/hypr/user.lua
+          [ -z "$(find /home/asha/.config ! -user asha)" ]
+          su asha -c 'cd; XDG_RUNTIME_DIR=/tmp Hyprland --verify-config' | tail -3
+          su asha -c 'myos-tier; myos-tier session'

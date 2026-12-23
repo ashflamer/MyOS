@@ -48,7 +48,11 @@ The script goes through these steps in order:
 Options: `--no-compat` skips Wine, Flatpak and gaming tools; `--security` adds the
 Parrot-style tools; `--no-drivers` leaves graphics drivers alone.
 
-To update later: `git pull && ./install.sh`.
+### Updating
+
+`sudo pacman -Syu` updates everything that comes from Arch. For a newer MyOS itself,
+run `git pull && ./install.sh` in a clone of this repository. That also works after
+installing from the ISO.
 
 ## What makes up each part
 
