@@ -3,6 +3,7 @@
     tests/live.py ISO OUTPUT_DIR
 Needs qemu, KVM and an X display (xvfb-run is enough)."""
 import json
+import re
 import subprocess
 import sys
 import time
@@ -32,15 +33,8 @@ def shot(name):
     if code == 0:
         vm.fetch("/tmp/shot.png", out / f"{name}.png")
         return
-    # Look from the outside instead, and find out what grim is waiting for.
     subprocess.run(["import", "-window", "root", str(out / f"{name}.png")], check=False)
-    print("     grim failed:", text, vm.run("top -b -n1 | head -14")[1], subprocess.run(["bash", "-c", "top -b -n1 | head -10"], capture_output=True, text=True).stdout)
-    for what, before, after in (("video paused", "pkill -STOP mpvpaper", "pkill -CONT mpvpaper"), ("tier lite", "myos-tier lite", "myos-tier balanced")):
-        user(before)
-        time.sleep(3)
-        started = time.time()
-        print(f"     with {what}: exit {user('timeout -k 1 25 grim -t png /tmp/x.png')[0]}, {time.time() - started:.1f} s", flush=True)
-        user(after)
+    check(f"screenshot of {name}", False, text or "grim hangs; the picture was taken from outside the machine")
 
 
 def wait(what, script, timeout=60, as_user=True):
@@ -103,6 +97,16 @@ try:
     code, text = user("hyprctl monitors -j | jq -r '.[0] | \"\\(.width)x\\(.height)\"'")
     check("screen has the size of the VM window", text == f"{vm.WIDTH}x{vm.HEIGHT}", text)
     time.sleep(5)
+    # TEMPORARY: is it new_render_scheduling that freezes the screen?
+    for value in ("false", "true", "false", "true", "false"):
+        user(f"hyprctl eval 'hl.config({{ render = {{ new_render_scheduling = {value} }} }})'")
+        time.sleep(3)
+        times = []
+        for _ in range(3):
+            started = time.time()
+            code, _text = user("timeout -k 1 12 grim -t png /tmp/x.png")
+            times.append(f"{time.time() - started:.1f}{'' if code == 0 else ' HUNG'}")
+        print(f"     new_render_scheduling={value}: {times}", flush=True)
     shot("desktop")
 
     vm.key("meta_l+spc")
@@ -125,7 +129,7 @@ try:
     time.sleep(1)
     print(user("rofi -theme launchpad -dump-theme | grep -A9 '^entry'")[1])
 
-    user("setsid -f pkexec true >/dev/null 2>&1")
+    user("""hyprctl dispatch 'hl.dsp.exec_cmd("pkexec true")'""")
     wait("a password prompt opens", "hyprctl clients -j | jq -e 'any(.class | test(\"polkit\"))'", 20)
     time.sleep(2)
     shot("password")
@@ -193,17 +197,20 @@ try:
             shot("ultra")
     user("myos-tier balanced")
 
+    # Not ours: labwc lacks Hyprland's shortcuts, a VM lacks bluetooth and a battery,
+    # and Arch is sometimes a day late rebuilding Quickshell for a new Qt.
+    noise = re.compile("GlobalShortcut|global_shortcuts|qt.qpa.services|qt.dbus|built against Qt|bluetooth|batteries", re.I)
     # Every session so far has left its log here. No log at all is a failure too.
     code, text = user("cat $XDG_RUNTIME_DIR/quickshell/by-id/*/log.log")
-    bad = [line for line in text.splitlines() if " WARN" in line or " ERROR" in line]
+    bad = [line for line in text.splitlines() if re.search(" (WARN|ERROR)", line) and not noise.search(line)]
     check("dock, clock and switcher log no warnings", bool(text) and code == 0 and not bad, "\n     ".join(bad[-25:]) or text[-500:])
     code, text = user("timeout 5 waybar 2>&1; for f in spotlight launchpad; do timeout 2 rofi -show drun -theme $f 2>&1; done")
-    bad = [line for line in text.splitlines() if "error" in line.lower() or "warning" in line.lower()]
+    bad = [line for line in text.splitlines() if re.search("error|warning", line, re.I) and not noise.search(line)]
     check("bar and launcher log no warnings", "Bar configured" in text and not bad, "\n     ".join(bad[-25:]) or text[-500:])
 
     # 3. The login screen: switch autologin off and look at it.
     vm.run("rm /etc/sddm.conf.d/live.conf; systemctl restart sddm", timeout=60)
-    wait("login screen appears", "pgrep -f sddm-greeter", 60, as_user=False)
+    wait("login screen appears", "pgrep -f [s]ddm-greeter", 60, as_user=False)
     time.sleep(8)
     code, text = vm.run("journalctl -b -u sddm --no-pager -o cat | tail -30; journalctl -b --no-pager -o cat _COMM=sddm-greeter-qt | tail")
     check("login theme loads without errors", "Main.qml" not in text or "rror" not in text, text)

@@ -80,9 +80,9 @@ return function(tier)
             vrr                      = 2,
         },
 
-        -- Triple-buffers only when a frame is running late, which hides most
-        -- stutter on weak GPUs.
-        render = { new_render_scheduling = tier.name ~= "ultra" },
+        -- Often recommended for weak GPUs, but in 0.57.2 it can freeze the screen when
+        -- frames run late over a live wallpaper.
+        render = { new_render_scheduling = false },
 
         ecosystem = { no_update_news = true, no_donation_nag = true },
     })

@@ -81,7 +81,7 @@ except Exception as error:
 vm = VM(out / "vm2", *UEFI)
 try:
     vm.wait_for_agent()
-    code, text = vm.run("for i in $(seq 40); do pgrep -f sddm-greeter && exit 0; sleep 2; done; systemctl status sddm", timeout=100)
+    code, text = vm.run("for i in $(seq 40); do pgrep -f [s]ddm-greeter && exit 0; sleep 2; done; systemctl status sddm", timeout=100)
     check("the installed system reaches the login screen", code == 0, text)
     time.sleep(6)
     subprocess.run(["import", "-window", "root", str(out / "installed-login.png")], check=False)
@@ -93,7 +93,7 @@ try:
     subprocess.run(["import", "-window", "root", str(out / "installed-desktop.png")], check=False)
     code, text = vm.run("for p in waybar qs swaync; do pgrep -u asha -f \"(^|/)$p( |$)\" >/dev/null || echo missing $p; done")
     check("bar, dock and notifications run", text == "", text)
-    code, text = vm.run("pacman -Q myos-desktop myos-theme wine vulkan-swrast && ! grep -q '^\\[myos\\]' /etc/pacman.conf && pacman -Sy >/dev/null && echo fine")
+    code, text = vm.run("pacman -Q myos-desktop myos-theme wine vulkan-swrast && ! grep -q '^\\[myos\\]' /etc/pacman.conf && pacman -Sy >/dev/null && echo fine; pacman-conf --repo-list | sort | uniq -d")
     check("packages are in place and pacman still works", text.endswith("fine"), text)
     code, text = vm.run("systemctl --failed --no-legend")
     check("no failed services", text == "", text)

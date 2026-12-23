@@ -6,7 +6,7 @@ configuration {
   icon-theme: "WhiteSur-dark";
   terminal: "kitty";
   drun-display-format: "{name}";
-  matching: "fuzzy";
+  matching: "normal";
   sort: true;
   sorting-method: "fzf";
   steal-focus: true;
