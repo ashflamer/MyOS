@@ -42,6 +42,5 @@ qt6-wayland
 qt6-svg
 qt6ct
 kvantum
-gtk-engine-murrine
 mesa-utils
 libva-utils

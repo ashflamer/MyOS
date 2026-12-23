@@ -1,0 +1,6 @@
+-- Your settings. Loaded last, never overwritten by MyOS updates. Examples:
+--
+-- hl.config({ input = { kb_layout = "us,in", kb_variant = ",tam", kb_options = "grp:alt_shift_toggle" } })
+-- hl.monitor({ output = "eDP-1", mode = "1920x1080@60", position = "0x0", scale = 1.25 })
+-- hl.config({ decoration = { rounding = 16 } })
+-- hl.bind("SUPER + O", hl.dsp.exec_cmd("obsidian"))
