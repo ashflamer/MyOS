@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 env:
   REUSE_RUN: "" # debugging: take the ISO from this run instead of building it
-  VM_PACKAGES: qemu-system-x86 qemu-system-gui qemu-system-modules-opengl qemu-utils ovmf xvfb xdotool imagemagick libegl1 libgl1 libgl1-mesa-dri libavif-bin
+  VM_PACKAGES: qemu-system-x86 qemu-system-gui qemu-system-modules-opengl qemu-utils ovmf xvfb xdotool imagemagick libegl1 libgl1 libgl1-mesa-dri
 jobs:
   build:
     name: Build
@@ -62,15 +62,3 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: "screenshots-${{ matrix.script }}", path: "shots/*.png" }
-      # TEMPORARY: hand the pictures and logs to the author through annotations.
-      - name: Pack
-        if: always()
-        run: |
-          cd shots; for f in desktop login switcher spotlight launchpad; do [ -s $f.png ] && avifenc -s 3 --min 8 --max 22 $f.png $f.avif >/dev/null || true; done; for f in light-desktop installed-login installed-desktop; do [ -s $f.png ] && convert $f.png -resize 900x /tmp/a.png && avifenc -s 4 --min 34 --max 50 /tmp/a.png $f.avif >/dev/null || true; done
-          tail -c 12000 vm/serial.log > serial.txt || true
-          tar cJf /tmp/p.tar.xz $(ls -S -r *.avif test.log serial.txt 2>/dev/null) && base64 -w0 /tmp/p.tar.xz | split -b 4000 -d -a 3 - /tmp/piece. ; ls -la . /tmp/piece.* | tail -80
-      - { if: always(), run: "for i in 000 001 002 003 004 005 006 007 008 009; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
-      - { if: always(), run: "for i in 010 011 012 013 014 015 016 017 018 019; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
-      - { if: always(), run: "for i in 020 021 022 023 024 025 026 027 028 029; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
-      - { if: always(), run: "for i in 030 031 032 033 034 035 036 037 038 039; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
-      - { if: always(), run: "for i in 040 041 042 043 044 045 046 047 048 049; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
