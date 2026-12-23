@@ -1,0 +1,2 @@
+# Not in the official repos. mpvpaper drives live wallpapers.
+mpvpaper

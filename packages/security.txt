@@ -1,0 +1,32 @@
+# Parrot-style security + privacy tools, from the official Arch repos only.
+# For Parrot's complete toolset run `myos-parrot`.
+nmap
+wireshark-qt
+tcpdump
+aircrack-ng
+hashcat
+john
+hydra
+sqlmap
+metasploit
+nikto
+masscan
+ettercap
+radare2
+ghidra
+gobuster
+binwalk
+perl-image-exiftool
+tor
+torsocks
+torbrowser-launcher
+proxychains-ng
+wireguard-tools
+openvpn
+networkmanager-openvpn
+keepassxc
+mat2
+macchanger
+firejail
+apparmor
+ufw

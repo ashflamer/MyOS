@@ -1,0 +1,17 @@
+# Run (almost) anything: Windows apps, .deb-only tools, Flatpaks, AppImages, games.
+flatpak
+wine
+wine-mono
+wine-gecko
+winetricks
+distrobox
+podman
+fuse2
+gamemode
+gamescope
+mangohud
+cups
+system-config-printer
+sane
+ntfs-3g
+exfatprogs
