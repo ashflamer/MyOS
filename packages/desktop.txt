@@ -23,6 +23,7 @@ thunar-archive-plugin
 thunar-volman
 tumbler
 ffmpegthumbnailer
+poppler-glib
 file-roller
 firefox
 mousepad

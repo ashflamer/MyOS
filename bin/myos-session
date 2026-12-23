@@ -8,7 +8,7 @@ mkdir -p "$state"
 [[ -s $state/tier ]] || myos-tier auto >/dev/null
 [[ $want == auto ]] && want=$(myos-tier session)
 
-exec > >(tail -c 1M > "$state/session.log") 2>&1
+exec > >(stdbuf -o0 head -c 1M > "$state/session.log"; cat > /dev/null) 2>&1  # at most 1 MB
 # Hides tools that are not meant to be started from a menu.
 export XDG_DATA_DIRS=/usr/share/myos/hidden:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
 echo "session: $want, tier: $(myos-tier)"

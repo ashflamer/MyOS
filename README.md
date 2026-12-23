@@ -18,7 +18,8 @@ light session that looks the same and skips the effects.
 
 1. Download the ISO: open the latest run of the
    [ISO workflow](../../actions/workflows/iso.yml) and take the `myos-iso`
-   artifact, or [build it yourself](#build-it-yourself).
+   artifact (GitHub asks you to sign in for this), or
+   [build it yourself](#build-it-yourself).
 2. Write it to a USB stick (this erases the stick):
    `sudo dd if=myos-*.iso of=/dev/sdX bs=4M status=progress oflag=sync`,
    or use Ventoy, Rufus or balenaEtcher.
@@ -139,8 +140,9 @@ sudo iso/build.sh       # the ISO, into out/
 ```
 
 CI does the same on every push. It then boots the ISO in a virtual machine, uses the
-desktop with real key presses and mouse moves, and saves screenshots
-([`tests/live.py`](tests/live.py)).
+desktop with real key presses and mouse moves ([`tests/live.py`](tests/live.py)), and
+installs it onto an empty disk and logs in ([`tests/install.py`](tests/install.py)). It
+also runs `install.sh` on a plain Arch.
 
 ## Credits
 

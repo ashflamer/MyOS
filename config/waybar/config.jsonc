@@ -2,6 +2,7 @@
 {
   "layer": "top",
   "position": "top",
+  "height": 42, // what the icons need; without it the bar grows after they load
   "margin": "6 10 0 10",
   "spacing": 2,
   "reload_style_on_change": true,

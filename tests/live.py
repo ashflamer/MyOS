@@ -14,6 +14,10 @@ from vm import VM
 iso, out = sys.argv[1], Path(sys.argv[2])
 vm = VM(out / "vm", "-cdrom", iso, "-boot", "d")
 failures = []
+# What bin/, config/ and shell/ start by name.
+PROGRAMS = """awww blueman-manager brightnessctl btop cliphist eglinfo ffmpeg firefox flatpak flock file-roller grim
+hypridle hyprlock hyprpicker hyprsunset imv jq kitty lspci mousepad mpv mpvpaper nm-connection-editor notify-send
+nwg-look pavucontrol playerctl qt6ct rofi satty slurp swaync-client thunar waybar wl-copy wl-paste wlopm wpctl""".split()
 
 
 def check(name, ok, detail=""):
@@ -82,6 +86,11 @@ try:
     time.sleep(6)
     shot("light-desktop")
 
+    code, text = user("for p in %s; do command -v $p >/dev/null || echo $p; done" % " ".join(PROGRAMS))
+    check("every program the desktop calls is installed", text == "", text)
+    code, text = user("df --output=avail -m ~ | tail -1")
+    check("the live system has room for files", int(text) > 1024, f"{text} MB")
+
     # 2. Hyprland, with the effects on.
     vm.run("sed -i s/Session=.*/Session=myos-hyprland/ /etc/sddm.conf.d/live.conf; "
            "runuser -l live -c 'myos-tier balanced'; sleep 1; systemctl restart sddm", timeout=60)
@@ -117,11 +126,21 @@ try:
     shot("power-menu")
     vm.key("esc")
     time.sleep(1)
-    user("""hyprctl dispatch 'hl.dsp.exec_cmd("pkexec true > /tmp/pkexec.log 2>&1")'""")
-    wait("a password prompt opens", "hyprctl clients -j | jq -e 'any(.class | test(\"polkit\"))'", 20)
-    time.sleep(2)
-    shot("password")
-    print(vm.run("cat /tmp/pkexec.log; hyprctl clients | grep class; journalctl -b --no-pager -o cat | grep -i polkit | tail -20; id live; loginctl list-sessions; ls -la /usr/bin/pkexec; ps aux | grep -i olkit")[1])  # TEMPORARY
+    # The live user has no password, and then there is nothing to ask for.
+    vm.run("echo live:secret | chpasswd")
+    user("""hyprctl dispatch 'hl.dsp.exec_cmd("pkexec touch /root/asked")'""")
+    if wait("a password prompt opens", "hyprctl clients -j | jq -e 'any(.class | test(\"polkit\"))'", 20):
+        time.sleep(2)
+        shot("password")
+        vm.type("secret")
+        vm.key("ret")
+        wait("the password is accepted", "test -e /root/asked", 15, as_user=False)
+    vm.run("passwd -d live")
+    time.sleep(1)
+
+    vm.key("meta_l+w")
+    time.sleep(3)
+    shot("wallpapers")
     vm.key("esc")
     time.sleep(1)
 
@@ -172,9 +191,7 @@ try:
     vm.key("meta_l+1")
     time.sleep(1)
     vm.key("meta_l+n")
-    if not wait("Super+N opens the control centre", "hyprctl layers -j | grep -q swaync-control-center", 8):
-        print(user("pgrep -a swaync; swaync-client -t -sw; echo exit $?; sleep 1; hyprctl layers -j | grep namespace; "
-                   "pkill -x swaync; timeout 6 swaync 2>&1 & sleep 2; swaync-client -t -sw; sleep 1; hyprctl layers -j | grep namespace; wait")[1])  # TEMPORARY
+    wait("Super+N opens the control centre", "hyprctl layers -j | grep -q swaync-control-center", 8)
     time.sleep(2)
     shot("control-centre")
     vm.key("meta_l+n")
@@ -199,6 +216,9 @@ try:
     code, text = user("timeout 5 waybar 2>&1; for f in spotlight launchpad; do timeout 2 rofi -show drun -theme $f 2>&1; done")
     bad = [line for line in text.splitlines() if re.search("error|warning", line, re.I) and not noise.search(line)]
     check("bar and launcher log no warnings", "Bar configured" in text and not bad, "\n     ".join(bad[-25:]) or text[-500:])
+
+    code, text = user("cat ~/.local/state/myos/session.log")
+    check("the session writes a log", "session: hyprland" in text, text)
 
     # 3. The login screen: switch autologin off and look at it.
     vm.run("rm /etc/sddm.conf.d/live.conf; systemctl restart sddm", timeout=60)

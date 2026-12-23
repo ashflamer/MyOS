@@ -86,25 +86,26 @@ enable sysinit.target systemd-timesyncd.service
 ln -sf /usr/lib/systemd/system/sddm.service "$etc"/systemd/system/display-manager.service
 ln -sf /usr/lib/systemd/system/graphical.target "$etc"/systemd/system/default.target
 
-# Boot menus: our name, a short wait, and a safe entry for awkward GPUs.
+# Boot menus: our name, a short wait, and a safe entry for awkward GPUs. The live
+# system may keep up to half the RAM of new files (archiso's default is 256 MB).
 loader=$profile/efiboot/loader
 rm -f "$loader"/entries/*speech*
 sed -i 's/^timeout.*/timeout 4/; s/^beep.*/beep off/' "$loader/loader.conf"
 entry=$(ls "$loader"/entries/01-*linux.conf)
-sed -i 's/^title.*/title    MyOS/; s/%KERNEL_PARAMS%/%KERNEL_PARAMS% quiet/' "$entry"
+sed -i 's/^title.*/title    MyOS/; s/%KERNEL_PARAMS%/%KERNEL_PARAMS% cow_spacesize=50% quiet/' "$entry"
 sed 's/^title.*/title    MyOS (safe graphics)/; s/^sort-key.*/sort-key 02/; s/ quiet$/ nomodeset/' "$entry" > "$loader/entries/02-myos-safe.conf"
 cat > "$profile/syslinux/archiso_sys-linux.cfg" <<'CFG'
 LABEL arch
 MENU LABEL MyOS
 LINUX /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
 INITRD /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
-APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% quiet
+APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=50% quiet
 
 LABEL safe
 MENU LABEL MyOS (safe graphics)
 LINUX /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
 INITRD /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
-APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% nomodeset
+APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=50% nomodeset
 CFG
 cp "$root/iso/splash.png" "$profile/syslinux/splash.png"
 sed -i 's/^MENU TITLE.*/MENU TITLE MyOS/; s/^TIMEOUT.*/TIMEOUT 40/' "$profile"/syslinux/*.cfg

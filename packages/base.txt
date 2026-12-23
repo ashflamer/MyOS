@@ -7,6 +7,7 @@ pipewire
 pipewire-alsa
 pipewire-pulse
 wireplumber
+rtkit
 pavucontrol
 networkmanager
 network-manager-applet

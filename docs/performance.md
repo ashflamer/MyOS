@@ -46,6 +46,10 @@ Try these in order. The first ones help most.
    `power-saver`, which can hold the GPU at its lowest clock and make animations
    stutter.
 
+Leave `render.new_render_scheduling` off. Guides often recommend it for weak GPUs, but
+on Hyprland 0.57.2 it froze the screen as soon as a live wallpaper was playing and frames
+ran late.
+
 ## What MyOS already does
 
 - Video wallpapers pause behind full-screen windows and switch to a still frame on
