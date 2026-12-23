@@ -144,7 +144,7 @@ Item {
                         layer.enabled: true
                         visible: false
                         gradient: Gradient {
-                            GradientStop { position: 0; color: "#59ffffff" }
+                            GradientStop { position: 0; color: "#80ffffff" }
                             GradientStop { position: 0.9; color: "#00ffffff" }
                         }
                     }
@@ -153,6 +153,8 @@ Item {
                         source: mirror
                         maskEnabled: true
                         maskSource: fade
+                        // Together these make the mask's alpha the opacity.
+                        maskThresholdMin: 0.5
                         maskSpreadAtMin: 1
                     }
                 }

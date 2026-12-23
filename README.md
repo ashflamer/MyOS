@@ -5,12 +5,12 @@ wobble when you drag them, panels are frosted glass, and `Super+Tab` opens a 3D
 cover flow of your windows. On a machine without a usable GPU it falls back to a
 light session that looks the same and skips the effects.
 
-![Desktop](docs/images/desktop.png)
+![Desktop](docs/images/desktop.jpg)
 
 | | |
 |---|---|
-| ![3D window switcher](docs/images/switcher.png) | ![Spotlight](docs/images/spotlight.png) |
-| ![Launchpad](docs/images/launchpad.png) | ![Login screen](docs/images/login.png) |
+| ![3D window switcher](docs/images/switcher.jpg) | ![Spotlight](docs/images/spotlight.jpg) |
+| ![Launchpad](docs/images/launchpad.jpg) | ![Login screen](docs/images/login.jpg) |
 
 ## Install
 
