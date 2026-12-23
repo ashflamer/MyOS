@@ -16,7 +16,7 @@ if pkill -x rofi; then exit; fi
 
 case ${1:-spotlight} in
     spotlight) menu -show combi ;;
-    launchpad) menu -show drun -theme launchpad ;;
+    launchpad) menu -show drun -theme launchpad -theme-str 'entry { placeholder: "Search"; }' ;;
 
     clipboard)
         pick=$(cliphist list | choose "Clipboard history" -display-columns 2) || exit 0

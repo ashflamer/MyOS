@@ -37,7 +37,8 @@ sed -i 's/ archiso_pxe_common archiso_pxe_nbd archiso_pxe_http archiso_pxe_nfs//
 # The MyOS packages travel on the ISO, both for the live system and the installer.
 add_repo() { printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n\n[myos]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$1"; }
 sed -i '/^\[multilib\]/,/^Include/d' "$profile/pacman.conf"
-sed '/^\[multilib\]/,/^Include/d' /etc/pacman.conf > "$etc/pacman.conf"
+# Not the build machine's own /etc/pacman.conf: containers drop man pages there.
+cp "$profile/pacman.conf" "$etc/pacman.conf"
 add_repo "$repo" >> "$profile/pacman.conf"
 add_repo /opt/myos/repo >> "$etc/pacman.conf"
 mkdir -p "$profile"/airootfs/opt/myos/repo

@@ -8,7 +8,7 @@ xdg-desktop-portal-gtk
 hyprlock
 hypridle
 hyprsunset
-hyprpolkitagent
+mate-polkit
 quickshell
 waybar
 rofi

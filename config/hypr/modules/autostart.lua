@@ -1,5 +1,5 @@
 hl.on("hyprland.start", function()
-    hl.exec_cmd("/usr/lib/hyprpolkitagent/hyprpolkitagent")
+    hl.exec_cmd("/usr/lib/mate-polkit/polkit-mate-authentication-agent-1")
     hl.exec_cmd("myos-wallpaper restore")
     hl.exec_cmd("waybar")
     hl.exec_cmd("qs -p /usr/share/myos/shell")

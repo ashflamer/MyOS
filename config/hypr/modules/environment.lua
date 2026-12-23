@@ -1,6 +1,9 @@
 hl.env("XCURSOR_THEME", "WhiteSur-cursors")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("GDK_BACKEND", "wayland,x11,*")
+-- GTK 4 asks the compositor not to blur behind its windows unless an app's own CSS
+-- wants it. Without that request, rules.lua decides, as for every other window.
+hl.env("GDK_WAYLAND_DISABLE", "ext_background_effect_manager_v1")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")

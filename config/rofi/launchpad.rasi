@@ -11,7 +11,7 @@ window {
 }
 mainbox { children: [ inputbar, listview ]; padding: 7% 13%; spacing: 5%; }
 inputbar {
-  margin: 0 32%;
+  margin: 0 calc( 37% - 150px );
   padding: 9px 16px;
   border: 1px;
   border-color: @edge;
@@ -19,7 +19,7 @@ inputbar {
   background-color: #ffffff1a;
 }
 textbox-search { font: "JetBrainsMono Nerd Font 13"; }
-entry { font: "Inter 13"; placeholder: "Search"; }
+entry { font: "Inter 13"; }
 listview {
   columns: 7;
   lines: 5;
@@ -33,4 +33,4 @@ listview {
 element { orientation: vertical; spacing: 11px; padding: 16px 6px; border-radius: 20px; }
 element selected { background-color: #ffffff24; }
 element-icon { size: 76px; horizontal-align: 0.5; }
-element-text { horizontal-align: 0.5; }
+element-text { font: "Inter 11"; horizontal-align: 0.5; }

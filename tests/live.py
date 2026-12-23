@@ -3,6 +3,7 @@
     tests/live.py ISO OUTPUT_DIR
 Needs qemu, KVM and an X display (xvfb-run is enough)."""
 import json
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -25,11 +26,21 @@ def user(script, **kw):
 
 
 def shot(name):
-    code, text = user("grim -t png /tmp/shot.png")
-    if code:
-        print("     screenshot failed:", text)
-    else:
+    started = time.time()
+    code, text = user("timeout -k 1 25 grim -t png /tmp/shot.png")
+    print(f"     {name}: grim took {time.time() - started:.1f} s", flush=True)
+    if code == 0:
         vm.fetch("/tmp/shot.png", out / f"{name}.png")
+        return
+    # Look from the outside instead, and find out what grim is waiting for.
+    subprocess.run(["import", "-window", "root", str(out / f"{name}.png")], check=False)
+    print("     grim failed:", text, vm.run("top -b -n1 | head -14")[1], subprocess.run(["bash", "-c", "top -b -n1 | head -10"], capture_output=True, text=True).stdout)
+    for what, before, after in (("video paused", "pkill -STOP mpvpaper", "pkill -CONT mpvpaper"), ("tier lite", "myos-tier lite", "myos-tier balanced")):
+        user(before)
+        time.sleep(3)
+        started = time.time()
+        print(f"     with {what}: exit {user('timeout -k 1 25 grim -t png /tmp/x.png')[0]}, {time.time() - started:.1f} s", flush=True)
+        user(after)
 
 
 def wait(what, script, timeout=60, as_user=True):
@@ -73,7 +84,7 @@ try:
     check("no GPU: picks labwc and the potato tier", "labwc" in text and "potato" in text, text)
     for name in ("waybar", "qs", "swaync", "awww-daemon"):
         wait(f"light session runs {name}", f"pgrep -f '(^|/){name}( |$)'")
-    wait("light session has a password prompt agent", "pgrep -f 'hyprpolkitagent$'", 15)
+    wait("light session has a password prompt agent", "pgrep -f 'polkit-mate'", 15)
     time.sleep(6)
     shot("light-desktop")
 
@@ -87,7 +98,7 @@ try:
         wait(f"Hyprland session runs {name}", f"pgrep -f '(^|/){name}( |$)'")
     wait("dock, clock and bar are on screen",
          "hyprctl layers -j | jq -e '[.. | .namespace? // empty] | contains([\"myos-dock\", \"myos-clock\", \"waybar\"])'")
-    wait("Hyprland session has a password prompt agent", "pgrep -f 'hyprpolkitagent$'", 15)
+    wait("Hyprland session has a password prompt agent", "pgrep -f 'polkit-mate'", 15)
     wait("screen sharing service runs", "systemctl --user restart xdg-desktop-portal && systemctl --user is-active xdg-desktop-portal-hyprland", 30)
     code, text = user("hyprctl monitors -j | jq -r '.[0] | \"\\(.width)x\\(.height)\"'")
     check("screen has the size of the VM window", text == f"{vm.WIDTH}x{vm.HEIGHT}", text)
@@ -105,6 +116,19 @@ try:
     vm.key("meta_l+a")
     time.sleep(2.5)
     shot("launchpad")
+    vm.key("esc")
+    time.sleep(1)
+    vm.key("meta_l+esc")
+    time.sleep(2)
+    shot("power-menu")
+    vm.key("esc")
+    time.sleep(1)
+    print(user("rofi -theme launchpad -dump-theme | grep -A9 '^entry'")[1])
+
+    user("setsid -f pkexec true >/dev/null 2>&1")
+    wait("a password prompt opens", "hyprctl clients -j | jq -e 'any(.class | test(\"polkit\"))'", 20)
+    time.sleep(2)
+    shot("password")
     vm.key("esc")
     time.sleep(1)
 
@@ -169,6 +193,14 @@ try:
             shot("ultra")
     user("myos-tier balanced")
 
+    # Every session so far has left its log here. No log at all is a failure too.
+    code, text = user("cat $XDG_RUNTIME_DIR/quickshell/by-id/*/log.log")
+    bad = [line for line in text.splitlines() if " WARN" in line or " ERROR" in line]
+    check("dock, clock and switcher log no warnings", bool(text) and code == 0 and not bad, "\n     ".join(bad[-25:]) or text[-500:])
+    code, text = user("timeout 5 waybar 2>&1; for f in spotlight launchpad; do timeout 2 rofi -show drun -theme $f 2>&1; done")
+    bad = [line for line in text.splitlines() if "error" in line.lower() or "warning" in line.lower()]
+    check("bar and launcher log no warnings", "Bar configured" in text and not bad, "\n     ".join(bad[-25:]) or text[-500:])
+
     # 3. The login screen: switch autologin off and look at it.
     vm.run("rm /etc/sddm.conf.d/live.conf; systemctl restart sddm", timeout=60)
     wait("login screen appears", "pgrep -f sddm-greeter", 60, as_user=False)
@@ -182,7 +214,6 @@ finally:
         print("no report:", e)
     (out / "vm" / "host.txt").write_text("\n".join(failures))
     if vm.process.poll() is None:
-        import subprocess
         subprocess.run(["import", "-window", "root", str(out / "login.png")], check=False)
     vm.stop()
 

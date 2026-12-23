@@ -64,7 +64,13 @@ try:
     if failures:
         sys.exit(1)
     print(vm.run("grep -aiE 'keyring|pacman-key|trust|not installed' /var/log/archinstall/install.log | cut -c1-200 | tail -n 25; tail -n 8 /mnt/etc/pacman.conf; ls -A /mnt/home/asha/.config")[1])
-    vm.run("sync; umount -R /mnt; systemctl poweroff", timeout=20)
+    code, text = vm.run("grep -c NoExtract.*man /mnt/etc/pacman.conf; ls /mnt/usr/share/man/man1 | wc -l")
+    check("the build machine's pacman settings stay out", text.startswith("0\n") and int(text.split()[1]) > 100, text)
+    vm.run("sync; umount -R /mnt")
+    try:
+        vm.run("systemctl poweroff", timeout=20)
+    except (OSError, ValueError):
+        pass  # the connection goes away with the machine
     vm.process.wait(90)
 except Exception as error:
     print("FAIL", error)

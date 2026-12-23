@@ -34,6 +34,7 @@ return function(tier)
         match = { class = "^(org.pulseaudio.pavucontrol|pavucontrol|blueman-manager|nm-connection-editor|nwg-look|qt6ct|kvantummanager|file-roller|org.gnome.FileRoller|imv|myos-float|xdg-desktop-portal-gtk|system-config-printer)$" },
         float = true, center = true, size = { "monitor_w * 0.5", "monitor_h * 0.6" },
     })
+    hl.window_rule({ name = "password-prompt", match = { class = "^polkit-mate.*$" }, float = true, center = true, dim_around = true })
     hl.window_rule({ name = "float-modals", match = { modal = true }, float = true, center = true })
 
     hl.window_rule({
