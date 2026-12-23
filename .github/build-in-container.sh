@@ -7,5 +7,10 @@ pacman -Syu --noconfirm --needed base-devel git jq archiso \
 useradd -m builder
 mkdir -p out && chown builder out
 runuser -u builder -- pkg/build.sh out/repo
-iso/build.sh out/repo out
+# Mirrors drop a download now and then. What did arrive stays in pacman's cache.
+for try in 1 2 3; do
+    iso/build.sh out/repo out && break
+    (( try < 3 )) || exit 1
+    sleep 20
+done
 chmod -R a+rX out
