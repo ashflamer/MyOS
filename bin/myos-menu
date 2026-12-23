@@ -34,7 +34,7 @@ case ${1:-spotlight} in
     tier)
         now=$(myos-tier) fits=$(myos-tier detect)
         pick=$(for t in "ultra     liquid glass, motion blur, wobble" "balanced  frosted glass, wobble" \
-                        "lite      light blur, 24 fps wallpaper" "potato    no blur, still wallpaper"; do
+                        "lite      light blur, no wobble" "potato    no blur, still wallpaper"; do
             name=${t%% *} note=
             [[ $name == "$fits" ]] && note+="  (fits this GPU)"
             [[ $name == "$now" ]] && note+="  ✓"

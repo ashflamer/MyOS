@@ -36,7 +36,6 @@ usbutils
 wireless-regdb
 iw
 wpa_supplicant
-broadcom-wl
 qemu-guest-agent
 spice-vdagent
 open-vm-tools

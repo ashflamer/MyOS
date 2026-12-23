@@ -16,7 +16,7 @@ jobs:
           printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
           pacman -Syu --noconfirm >/dev/null
           missing=
-          for p in $(sed 's/#.*//' packages/base.txt packages/desktop.txt packages/compat.txt packages/security.txt); do
+          for p in $(sed 's/#.*//' packages/base.txt packages/desktop.txt packages/compat.txt packages/security.txt iso/packages.txt); do
             pacman -Sp --print-format %n "$p" >/dev/null 2>&1 || missing="$missing $p"
           done
           [ -z "$missing" ] || { echo "::error::Not in the Arch repos:$missing"; exit 1; }
@@ -37,4 +37,5 @@ jobs:
       - name: Shell scripts and JSON are clean
         run: |
           shellcheck -x bin/* install.sh pkg/build.sh iso/build.sh iso/airootfs/usr/local/bin/* .github/*.sh
+          tests/tier.sh
           for f in config/swaync/config.json config/myos/shell.json; do jq empty "$f"; done

@@ -39,7 +39,6 @@ stop_live() { pkill -x mpvpaper || true; pkill -f linux-wallpaperengine || true;
 
 play() {
     local options="no-audio loop-file=inf hwdec=auto-safe profile=fast panscan=1.0 demuxer-max-bytes=16M demuxer-max-back-bytes=0"
-    [[ $(myos-tier) == lite ]] && options+=" vf=fps=24"
     # -p with full: nothing is decoded while a full-screen window covers the screen.
     setsid -f mpvpaper -p -a full -o "$options" '*' "$1" >/dev/null 2>&1
 }
