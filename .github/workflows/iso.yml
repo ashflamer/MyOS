@@ -5,38 +5,72 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: iso-${{ github.ref }}
   cancel-in-progress: true
+env:
+  REUSE_RUN: "" # debugging: take the ISO from this run instead of building it
+  VM_PACKAGES: qemu-system-x86 qemu-system-gui qemu-system-modules-opengl qemu-utils ovmf xvfb imagemagick libegl1 libgl1 libgl1-mesa-dri libavif-bin
 jobs:
-  iso:
-    name: Build the ISO and use it in a VM
+  build:
+    name: Build
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
+    outputs: { run: "${{ steps.which.outputs.run }}" }
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
-      - name: Make room
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - id: which
+        run: echo "run=${REUSE_RUN:-$GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
       - name: Build
+        if: env.REUSE_RUN == ''
         run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           docker run --rm --privileged -v "$PWD:/myos" -v /mnt:/var/tmp -w /myos archlinux:latest .github/build-in-container.sh > build.log 2>&1 ||
-            { tail -60 build.log; echo "::error::$(grep -iE 'error|fail|not found' build.log | tail -20 | sed ':a;N;$!ba;s/\n/%0A/g')%0A---%0A$(tail -12 build.log | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
-          ls -lh out out/repo | tee sizes.txt
-          echo "::notice::$(sed ':a;N;$!ba;s/\n/%0A/g' sizes.txt)"
-      - name: Boot it and use the desktop
+            { cat build.log; echo "::error::$(tail -25 build.log | cut -c1-180 | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
+          tail -30 build.log
+      - uses: actions/upload-artifact@v5
+        if: env.REUSE_RUN == ''
+        with: { name: myos-iso, path: "out/*.iso", compression-level: 0, retention-days: 14, if-no-files-found: error }
+
+  test:
+    name: ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Use the live desktop, script: live }
+          - { name: Install and log in, script: install }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with: { name: myos-iso, path: iso-image, run-id: "${{ needs.build.outputs.run }}", github-token: "${{ github.token }}" }
+      - name: Prepare the virtual machine
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -yqq qemu-system-x86 qemu-system-gui qemu-system-modules-opengl xvfb imagemagick libgl1-mesa-dri >/dev/null
+          sudo apt-get install -yqq $VM_PACKAGES >/dev/null
           sudo chmod 666 /dev/kvm
-          xvfb-run -s "-screen 0 1440x900x24 +extension GLX" python3 tests/live.py out/myos-*.iso shots > test.log 2>&1 || failed=1
-          cat test.log
-          echo "::notice::$(head -c 3800 test.log | sed ':a;N;$!ba;s/\n/%0A/g')"
-          echo "::notice::$(tail -c 3800 test.log | sed ':a;N;$!ba;s/\n/%0A/g')"
-          [ -z "$failed" ]
+      - name: ${{ matrix.name }}
+        run: |
+          mkdir -p shots
+          set -o pipefail
+          xvfb-run -s "-screen 0 1440x900x24 +extension GLX" python3 tests/${{ matrix.script }}.py iso-image/myos-*.iso shots 2>&1 | tee shots/test.log
       - uses: actions/upload-artifact@v5
         if: always()
-        with: { name: screenshots, path: "shots/*.png" }
-      - uses: actions/upload-artifact@v5
+        with: { name: "screenshots-${{ matrix.script }}", path: "shots/*.png" }
+      # TEMPORARY: hand the pictures and logs to the author through annotations.
+      - name: Pack
         if: always()
-        with: { name: myos-iso, path: "out/*.iso", compression-level: 0, retention-days: 14 }
+        run: |
+          cd shots; for f in *.png; do [ -s "$f" ] && convert "$f" -resize 1100x /tmp/a.png && avifenc -s 4 --min 34 --max 50 /tmp/a.png "${f%.png}.avif" >/dev/null || true; done
+          tail -c 12000 vm/serial.log > serial.txt || true
+          tar cJf /tmp/p.tar.xz $(ls -S -r *.avif test.log serial.txt 2>/dev/null) && base64 -w0 /tmp/p.tar.xz | split -b 4000 -d -a 3 - /tmp/piece. ; ls -la . /tmp/piece.* | tail -80
+      - { if: always(), run: "for i in 000 001 002 003 004 005 006 007 008 009; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
+      - { if: always(), run: "for i in 010 011 012 013 014 015 016 017 018 019; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
+      - { if: always(), run: "for i in 020 021 022 023 024 025 026 027 028 029; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
+      - { if: always(), run: "for i in 030 031 032 033 034 035 036 037 038 039; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
+      - { if: always(), run: "for i in 040 041 042 043 044 045 046 047 048 049; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
