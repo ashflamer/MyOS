@@ -21,7 +21,7 @@ jobs:
           done
           [ -z "$missing" ] || { echo "::error::Not in the Arch repos:$missing"; exit 1; }
       - name: Install what the checks need
-        run: pacman -S --noconfirm --needed hyprland shellcheck jq >/dev/null
+        run: pacman -S --noconfirm --needed hyprland shellcheck jq labwc >/dev/null
       - name: Hyprland accepts the config on every tier
         run: |
           useradd -m tester
@@ -34,3 +34,7 @@ jobs:
             echo "$tier: $out" | tail -5
           done
           [ -z "$failed" ]
+      - name: Shell scripts and JSON are clean
+        run: |
+          shellcheck -x bin/* install.sh pkg/build.sh iso/build.sh iso/airootfs/usr/local/bin/* .github/*.sh
+          for f in config/swaync/config.json config/myos/shell.json; do jq empty "$f"; done

@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Still and live wallpapers.
+#   myos-wallpaper set FILE       image, video, or a Wallpaper Engine folder
+#   myos-wallpaper restore        show the saved one again
+#   myos-wallpaper optimize FILE  shrink a video to 1080p30 H.264 without sound
+#   myos-wallpaper list           print the available files
+#
+# Every video gets a still frame that sits underneath it. The frame shows while
+# the video loads, on battery, and on the potato tier.
+set -euo pipefail
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/myos"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/myos/wallpapers"
+library="${XDG_PICTURES_DIR:-$HOME/Pictures}/Wallpapers"
+default=/usr/share/myos/wallpapers/aurora.mp4
+mkdir -p "$state" "$cache"
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/myos/wallpaper.conf"
+# shellcheck source=/dev/null
+[[ -f $conf ]] && . "$conf"
+: "${ON_BATTERY:=still}" # still | play
+
+still_frame() {
+    local out
+    out="$cache/$(stat -c '%n %Y' "$1" | md5sum | cut -c1-16).jpg"
+    [[ -s $out ]] || ffmpeg -nostdin -loglevel error -y -ss 0 -i "$1" -frames:v 1 -q:v 2 "$out"
+    echo "$out"
+}
+
+show_still() {
+    pgrep -x awww-daemon >/dev/null || { awww-daemon >/dev/null 2>&1 & }
+    local _
+    for _ in {1..40}; do awww query >/dev/null 2>&1 && break; sleep 0.05; done
+    local move=(--transition-type grow --transition-pos bottom --transition-duration 1.2 --transition-fps 60)
+    [[ $(myos-tier) == potato ]] && move=(--transition-type none)
+    awww img "${move[@]}" "$1"
+}
+
+stop_live() { pkill -x mpvpaper || true; pkill -f linux-wallpaperengine || true; }
+
+play() {
+    local options="no-audio loop-file=inf hwdec=auto-safe profile=fast panscan=1.0 demuxer-max-bytes=16M demuxer-max-back-bytes=0"
+    [[ $(myos-tier) == lite ]] && options+=" vf=fps=24"
+    # -p with full: nothing is decoded while a full-screen window covers the screen.
+    setsid -f mpvpaper -p -a full -o "$options" '*' "$1" >/dev/null 2>&1
+}
+
+apply() {
+    local file=$1
+    stop_live
+    if [[ -f $file/project.json ]]; then
+        setsid -f linux-wallpaperengine --silent --fps 30 --screen-root "$(first_output)" "$file" >/dev/null 2>&1
+        return
+    fi
+    case $(file -Lb --mime-type "$file") in
+        video/*|image/gif)
+            show_still "$(still_frame "$file")"
+            [[ $(myos-tier) == potato ]] && return
+            [[ $ON_BATTERY == still ]] && myos-on-battery && return
+            play "$file" ;;
+        image/*) show_still "$file" ;;
+        *) echo "myos-wallpaper: not an image or a video: $file" >&2; return 1 ;;
+    esac
+}
+
+first_output() { mpvpaper -d 2>/dev/null | grep -oE '[A-Za-z]+-[A-Za-z0-9-]+' | head -1; }
+saved() { local f; f=$(cat "$state/wallpaper" 2>/dev/null || true); [[ -e $f ]] && echo "$f" || echo "$default"; }
+
+# Swap between video and still frame when the charger is plugged in or out.
+follow_power() {
+    exec 9>"$state/wallpaper.lock"; flock -n 9 || return 0
+    gdbus monitor --system --dest org.freedesktop.UPower --object-path /org/freedesktop/UPower 2>/dev/null 9>&- |
+        while read -r line; do
+            [[ $line == *"'OnBattery'"* ]] && "$0" apply-saved 9>&-
+        done
+}
+
+case ${1:-} in
+    set)
+        file=$(realpath -e -- "$2")
+        apply "$file"
+        echo "$file" > "$state/wallpaper" ;;
+    apply-saved) apply "$(saved)" ;;
+    restore)
+        apply "$(saved)"
+        [[ $ON_BATTERY == play ]] || setsid -f "$0" follow-power >/dev/null 2>&1 ;;
+    follow-power) follow_power ;;
+    list) find -L "$library" /usr/share/myos/wallpapers -type f -regextype egrep \
+            -iregex '.*\.(jpe?g|png|webp|gif|mp4|webm|mkv|mov)' 2>/dev/null | sort || true ;;
+    optimize)
+        mkdir -p "$library"
+        name=$(basename "${2%.*}")
+        ffmpeg -nostdin -loglevel error -stats -y -i "$2" -an -vf "scale='min(1920,iw)':-2,fps=30,format=yuv420p" \
+            -c:v libx264 -preset slow -crf 23 -movflags +faststart "$library/$name-1080p30.mp4"
+        echo "$library/$name-1080p30.mp4" ;;
+    *) sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

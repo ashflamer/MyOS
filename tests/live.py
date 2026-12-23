@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Boots the ISO and uses the desktop the way a person would.
+    tests/live.py ISO OUTPUT_DIR
+Needs qemu, KVM and an X display (xvfb-run is enough)."""
+import json
+import sys
+import time
+from pathlib import Path
+
+from vm import VM
+
+iso, out = sys.argv[1], Path(sys.argv[2])
+vm = VM(out / "vm", "-cdrom", iso, "-boot", "d")
+failures = []
+
+
+def check(name, ok, detail=""):
+    print(f"{'ok  ' if ok else 'FAIL'} {name}" + (f"\n     {detail}" if detail and not ok else ""), flush=True)
+    if not ok:
+        failures.append(name)
+
+
+def user(script, **kw):
+    return vm.run(script, user="live", **kw)
+
+
+def shot(name):
+    code, text = user("grim -t png /tmp/shot.png")
+    if code:
+        print("     screenshot failed:", text)
+    else:
+        vm.fetch("/tmp/shot.png", out / f"{name}.png")
+
+
+def wait(what, script, timeout=60, as_user=True):
+    end = time.time() + timeout
+    text = ""
+    while time.time() < end:
+        code, text = vm.run(script, user="live" if as_user else None)
+        if code == 0:
+            check(what, True)
+            return True
+        time.sleep(1.5)
+    check(what, False, text[-1500:])
+    return False
+
+
+def clients():
+    code, text = user("hyprctl clients -j")
+    try:
+        return json.loads(text)
+    except ValueError:
+        return []
+
+
+def report():
+    for title, script in {
+        "session.log": "tail -n 40 /home/live/.local/state/myos/session.log",
+        "failed units": "systemctl --failed --no-legend",
+        "coredumps": "coredumpctl list --no-pager --no-legend | tail",
+        "journal": "journalctl -b -p 4 --no-pager -o cat | grep -viE 'acpi|kvm|dmar' | sort | uniq -c | sort -rn | head -40",
+        "hyprland": "cat /run/user/1000/hypr/*/hyprland.log 2>/dev/null | grep -iE 'err|warn|crit' | sort | uniq -c | sort -rn | head -30",
+    }.items():
+        print(f"--- {title}\n{vm.run(script)[1]}", flush=True)
+
+
+try:
+    vm.wait_for_agent()
+    wait("login and session start", "pgrep -x 'labwc|Hyprland'", 120)
+
+    # 1. The automatic choice. This VM draws on the CPU, so it must be labwc.
+    code, text = user("cat ~/.local/state/myos/tier; pgrep -xl 'labwc|Hyprland'")
+    check("no GPU: picks labwc and the potato tier", "labwc" in text and "potato" in text, text)
+    for name in ("waybar", "qs", "swaync", "awww-daemon"):
+        wait(f"light session runs {name}", f"pgrep -f '(^|/){name}( |$)'")
+    time.sleep(6)
+    shot("light-desktop")
+
+    # 2. Hyprland, with the effects on.
+    vm.run("sed -i s/Session=.*/Session=myos-hyprland/ /etc/sddm.conf.d/live.conf; "
+           "runuser -l live -c 'myos-tier balanced'; sleep 1; systemctl restart sddm", timeout=60)
+    wait("Hyprland starts", "pgrep -x Hyprland && hyprctl version", 90)
+    code, text = user("hyprctl configerrors")
+    check("no config errors", code == 0 and "error" not in text.lower(), text)
+    for name in ("waybar", "qs", "swaync", "hypridle", "mpvpaper"):
+        wait(f"Hyprland session runs {name}", f"pgrep -f '(^|/){name}( |$)'")
+    wait("dock, clock and bar are on screen",
+         "hyprctl layers -j | jq -e '[.. | .namespace? // empty] | contains([\"myos-dock\", \"myos-clock\", \"waybar\"])'")
+    time.sleep(5)
+    shot("desktop")
+
+    vm.key("meta_l+spc")
+    wait("Super+Space opens Spotlight", "pgrep -x rofi", 15)
+    time.sleep(1)
+    vm.type("ter")
+    time.sleep(1.5)
+    shot("spotlight")
+    vm.key("esc")
+    time.sleep(1)
+    vm.key("meta_l+a")
+    time.sleep(2.5)
+    shot("launchpad")
+    vm.key("esc")
+    time.sleep(1)
+
+    vm.key("meta_l+ret")
+    wait("Super+Return opens a terminal", "hyprctl clients -j | jq -e 'any(.class == \"kitty\")'", 30)
+    vm.type("fastfetch")
+    vm.key("meta_l+e")
+    wait("Super+E opens Files", "hyprctl clients -j | jq -e 'any(.class | test(\"thunar\"; \"i\"))'", 30)
+    user("setsid -f mousepad >/dev/null 2>&1")
+    wait("a third window opens", "hyprctl clients -j | jq -e 'length >= 3'", 30)
+    time.sleep(2)
+    shot("windows")
+
+    vm.mouse(0.5, 0.9995)
+    time.sleep(0.8)
+    vm.mouse(0.47, 0.95)
+    time.sleep(1.2)
+    shot("dock")
+    vm.mouse(0.5, 0.4)
+    time.sleep(1)
+
+    before = next((c["address"] for c in clients() if c.get("focusHistoryID") == 0), None)
+    vm.press("meta_l")
+    vm.key("tab")
+    time.sleep(1.5)
+    vm.key("tab")
+    time.sleep(1)
+    shot("switcher")
+    vm.release("meta_l")
+    time.sleep(1)
+    after = next((c["address"] for c in clients() if c.get("focusHistoryID") == 0), None)
+    check("Super+Tab switches window on release", before != after and after is not None, f"{before} -> {after}")
+    code, text = user("hyprctl layers -j")
+    check("the switcher closes", "myos-switcher" not in text)
+
+    vm.key("meta_l+m")
+    time.sleep(1)
+    parked = [c for c in clients() if c["workspace"]["name"] == "special:minimized"]
+    check("Super+M minimises", len(parked) == 1, json.dumps([c["workspace"] for c in clients()]))
+
+    vm.key("meta_l+2")
+    time.sleep(1)
+    code, text = user("hyprctl activeworkspace -j | jq .id")
+    check("Super+2 changes workspace", text == "2", text)
+    vm.key("meta_l+1")
+    time.sleep(1)
+    vm.key("meta_l+n")
+    time.sleep(2)
+    shot("control-centre")
+    vm.key("meta_l+n")
+    time.sleep(1)
+
+    for tier in ("ultra", "lite", "potato"):
+        user(f"myos-tier {tier}")
+        time.sleep(4)
+        code, text = user("hyprctl configerrors; pgrep -x Hyprland >/dev/null && echo alive")
+        check(f"tier {tier} applies", "alive" in text and "error" not in text.lower(), text)
+        if tier == "ultra":
+            shot("ultra")
+    user("myos-tier balanced")
+
+    # 3. The login screen: switch autologin off and look at it.
+    vm.run("rm /etc/sddm.conf.d/live.conf; systemctl restart sddm", timeout=60)
+    wait("login screen appears", "pgrep -f sddm-greeter", 60, as_user=False)
+    time.sleep(8)
+    code, text = vm.run("journalctl -b -u sddm --no-pager -o cat | tail -30; journalctl -b --no-pager -o cat _COMM=sddm-greeter-qt | tail")
+    check("login theme loads without errors", "Main.qml" not in text or "rror" not in text, text)
+finally:
+    try:
+        report()
+    except Exception as e:  # the guest may be gone
+        print("no report:", e)
+    (out / "vm" / "host.txt").write_text("\n".join(failures))
+    if vm.process.poll() is None:
+        import subprocess
+        subprocess.run(["import", "-window", "root", str(out / "login.png")], check=False)
+    vm.stop()
+
+print(f"\n{len(failures)} failure(s)" + (": " + ", ".join(failures) if failures else ""))
+sys.exit(bool(failures))

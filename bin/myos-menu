@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Every menu of the desktop, drawn by Rofi.
+#   myos-menu spotlight|launchpad|clipboard|wallpaper|tier|keys|power
+set -euo pipefail
+
+# Without blur behind it the glass has to be opaque to stay readable.
+glass=()
+if [[ $(myos-tier) == potato || -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    glass=(-theme-str '* { glass: #181a22; } window { background-color: #181a22; }')
+fi
+menu() { rofi "${glass[@]}" "$@"; }
+choose() { menu -dmenu -i -p "" -theme-str "entry { placeholder: \"$1\"; }" "${@:2}"; }
+
+# A second press of the shortcut closes the menu.
+if pkill -x rofi; then exit; fi
+
+case ${1:-spotlight} in
+    spotlight) menu -show combi ;;
+    launchpad) menu -show drun -theme launchpad ;;
+
+    clipboard)
+        pick=$(cliphist list | choose "Clipboard history" -display-columns 2) || exit 0
+        cliphist decode <<<"$pick" | wl-copy ;;
+
+    wallpaper)
+        pick=$(myos-wallpaper list | while read -r file; do
+            icon=$file
+            case $file in *.mp4|*.webm|*.mkv|*.mov) icon=thumbnail://$file ;; esac
+            printf '%s\0icon\x1f%s\x1finfo\x1f%s\n' "$(basename "${file%.*}")" "$icon" "$file"
+        done | choose "Wallpaper" -format i -theme-str 'listview { columns: 3; lines: 3; } element { orientation: vertical; } element-icon { size: 150px; } element-text { horizontal-align: 0.5; } window { width: 760px; }') || exit 0
+        mapfile -t files < <(myos-wallpaper list)
+        myos-wallpaper set "${files[$pick]}" ;;
+
+    tier)
+        now=$(myos-tier) fits=$(myos-tier detect)
+        pick=$(for t in "ultra     liquid glass, motion blur, wobble" "balanced  frosted glass, wobble" \
+                        "lite      light blur, 24 fps wallpaper" "potato    no blur, still wallpaper"; do
+            name=${t%% *} note=
+            [[ $name == "$fits" ]] && note+="  (fits this GPU)"
+            [[ $name == "$now" ]] && note+="  ✓"
+            echo "$t$note"
+        done | choose "Graphics quality" -theme-str 'element-text { font: "JetBrainsMono Nerd Font 12"; }') || exit 0
+        myos-tier "${pick%% *}" ;;
+
+    keys)
+        [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || exit 0
+        hyprctl binds -j | jq -r '
+            def held($bit): (.modmask / $bit | floor) % 2 == 1;
+            .[] | select((.description // "") != "") |
+            ([if held(64) then "Super" else empty end, if held(4) then "Ctrl" else empty end,
+              if held(8) then "Alt" else empty end, if held(1) then "Shift" else empty end,
+              (.key | sub("mouse:272"; "left drag") | sub("mouse:273"; "right drag"))] | join(" + ")) as $keys |
+            "\($keys)\(" " * ([28 - ($keys | length), 1] | max))\(.description)"' |
+            choose "Shortcuts" -theme-str 'element-text { font: "JetBrainsMono Nerd Font 11"; } listview { lines: 14; }' >/dev/null || true ;;
+
+    power)
+        pick=$(printf '%s\n' "󰌾  Lock" "󰒲  Sleep" "󰍃  Log out" "󰜉  Restart" "󰐥  Shut down" |
+            choose "Power" -theme-str 'window { width: 320px; } listview { lines: 5; }') || exit 0
+        case $pick in
+            *Lock) loginctl lock-session ;;
+            *Sleep) systemctl suspend ;;
+            *"Log out") loginctl terminate-session "${XDG_SESSION_ID:-}" ;;
+            *Restart) systemctl reboot ;;
+            *"Shut down") systemctl poweroff ;;
+        esac ;;
+
+    *) sed -n '2,3s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

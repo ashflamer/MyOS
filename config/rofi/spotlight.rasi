@@ -1,0 +1,63 @@
+/* Spotlight: a centred glass search bar that grows as results appear. */
+* {
+  glass: #14161fa8;
+  edge:  #ffffff2e;
+  text:  #f5f5f7;
+  dim:   #f5f5f799;
+  accent: #0a84ff;
+  font: "Inter 13";
+  background-color: transparent;
+  text-color: @text;
+}
+window {
+  location: north;
+  anchor: north;
+  y-offset: 22%;
+  width: 660px;
+  border: 1px;
+  border-color: @edge;
+  border-radius: 22px;
+  background-color: @glass;
+}
+mainbox { children: [ inputbar, message, listview ]; }
+inputbar {
+  children: [ textbox-search, entry ];
+  spacing: 14px;
+  padding: 17px 22px;
+}
+textbox-search {
+  expand: false;
+  str: "󰍉";
+  font: "JetBrainsMono Nerd Font 17";
+  text-color: @dim;
+  vertical-align: 0.5;
+}
+entry {
+  font: "Inter 18";
+  placeholder: "Spotlight Search";
+  placeholder-color: #f5f5f766;
+  cursor: text;
+  vertical-align: 0.5;
+}
+message { padding: 0 22px 12px; }
+textbox { text-color: @dim; }
+listview {
+  lines: 8;
+  fixed-height: false;
+  dynamic: true;
+  scrollbar: false;
+  spacing: 2px;
+  padding: 8px;
+  border: 1px 0 0;
+  border-color: #ffffff1a;
+}
+element {
+  children: [ element-icon, element-text ];
+  spacing: 13px;
+  padding: 8px 13px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+element selected { background-color: @accent; }
+element-icon { size: 30px; }
+element-text { vertical-align: 0.5; text-color: inherit; highlight: bold; }

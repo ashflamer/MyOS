@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=MyOS
+Comment=Hyprland, or labwc when there is no usable GPU
+Exec=myos-session auto
+Type=Application
+DesktopNames=Hyprland

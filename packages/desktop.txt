@@ -27,6 +27,7 @@ firefox
 mousepad
 imv
 btop
+wlopm
 wl-clipboard
 cliphist
 grim

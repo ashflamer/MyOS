@@ -1,0 +1,36 @@
+/* Launchpad: every app in a full-screen grid. */
+@import "spotlight"
+window {
+  fullscreen: true;
+  location: center;
+  anchor: center;
+  y-offset: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: #0b0c1299;
+}
+mainbox { children: [ inputbar, listview ]; padding: 7% 13%; spacing: 5%; }
+inputbar {
+  margin: 0 32%;
+  padding: 9px 16px;
+  border: 1px;
+  border-color: @edge;
+  border-radius: 12px;
+  background-color: #ffffff1a;
+}
+textbox-search { font: "JetBrainsMono Nerd Font 13"; }
+entry { font: "Inter 13"; placeholder: "Search"; }
+listview {
+  columns: 7;
+  lines: 5;
+  flow: horizontal;
+  fixed-columns: true;
+  dynamic: false;
+  spacing: 20px;
+  padding: 0;
+  border: 0;
+}
+element { orientation: vertical; spacing: 11px; padding: 16px 6px; border-radius: 20px; }
+element selected { background-color: #ffffff24; }
+element-icon { size: 76px; horizontal-align: 0.5; }
+element-text { horizontal-align: 0.5; }

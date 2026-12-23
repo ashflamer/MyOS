@@ -1,0 +1,42 @@
+name: ISO
+on:
+  push:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iso-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  iso:
+    name: Build the ISO and use it in a VM
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - name: Make room
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Build
+        run: |
+          docker run --rm --privileged -v "$PWD:/myos" -v /mnt:/var/tmp -w /myos archlinux:latest .github/build-in-container.sh > build.log 2>&1 ||
+            { tail -60 build.log; echo "::error::$(grep -iE 'error|fail|not found' build.log | tail -20 | sed ':a;N;$!ba;s/\n/%0A/g')%0A---%0A$(tail -12 build.log | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
+          ls -lh out out/repo | tee sizes.txt
+          echo "::notice::$(sed ':a;N;$!ba;s/\n/%0A/g' sizes.txt)"
+      - name: Boot it and use the desktop
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -yqq qemu-system-x86 qemu-system-gui qemu-system-modules-opengl xvfb imagemagick libgl1-mesa-dri >/dev/null
+          sudo chmod 666 /dev/kvm
+          xvfb-run -s "-screen 0 1440x900x24 +extension GLX" python3 tests/live.py out/myos-*.iso shots > test.log 2>&1 || failed=1
+          cat test.log
+          echo "::notice::$(head -c 3800 test.log | sed ':a;N;$!ba;s/\n/%0A/g')"
+          echo "::notice::$(tail -c 3800 test.log | sed ':a;N;$!ba;s/\n/%0A/g')"
+          [ -z "$failed" ]
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: screenshots, path: "shots/*.png" }
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: myos-iso, path: "out/*.iso", compression-level: 0, retention-days: 14 }

@@ -1,0 +1,104 @@
+// Menu bar for the Hyprland session. labwc.jsonc reuses this file.
+{
+  "layer": "top",
+  "position": "top",
+  "height": 34,
+  "margin": "6 10 0 10",
+  "spacing": 2,
+  "reload_style_on_change": true,
+
+  "modules-left": ["custom/logo", "hyprland/window"],
+  "modules-center": ["hyprland/workspaces"],
+  "modules-right": ["tray", "group/hardware", "network", "bluetooth", "pulseaudio", "battery", "custom/control", "clock"],
+
+  "custom/logo": {
+    "format": "󰣇",
+    "tooltip": false,
+    "on-click": "myos-menu power",
+    "on-click-right": "myos-menu keys"
+  },
+  "hyprland/window": {
+    "format": "{class}",
+    "rewrite": {
+      "": "Desktop",
+      "org\\.mozilla\\.(.*)": "$1",
+      "(?:.*\\.)?([^.]+)": "$1"
+    },
+    "separate-outputs": true,
+    "tooltip-format": "{title}"
+  },
+  "hyprland/workspaces": {
+    "format": " ",
+    "persistent-workspaces": { "*": 4 },
+    "tooltip-format": "Workspace {id}",
+    "on-scroll-up": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
+    "on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
+  },
+
+  "tray": { "icon-size": 16, "spacing": 10 },
+  "group/hardware": {
+    "orientation": "inherit",
+    "drawer": { "transition-duration": 250, "transition-left-to-right": false },
+    "modules": ["custom/tier", "cpu", "memory"]
+  },
+  "custom/tier": {
+    "exec": "myos-tier icon",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 8,
+    "on-click": "myos-menu tier"
+  },
+  "cpu": { "format": "CPU {usage}%", "interval": 5, "on-click": "kitty --class myos-float btop" },
+  "memory": { "format": "RAM {percentage}%", "interval": 10, "on-click": "kitty --class myos-float btop" },
+  "network": {
+    "format-wifi": "{icon}",
+    "format-ethernet": "󰈀",
+    "format-disconnected": "󰤮",
+    "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
+    "tooltip-format": "{ifname}  {ipaddr}\n↓ {bandwidthDownBytes}  ↑ {bandwidthUpBytes}",
+    "tooltip-format-wifi": "{essid}  {signalStrength}%\n↓ {bandwidthDownBytes}  ↑ {bandwidthUpBytes}",
+    "on-click": "nm-connection-editor"
+  },
+  "bluetooth": {
+    "format": "󰂯",
+    "format-disabled": "",
+    "format-off": "󰂲",
+    "format-no-controller": "",
+    "format-connected": "󰂱",
+    "tooltip-format-connected": "{device_enumerate}",
+    "tooltip-format-enumerate-connected": "{device_alias}",
+    "on-click": "blueman-manager"
+  },
+  "pulseaudio": {
+    "format": "{icon}",
+    "format-muted": "󰝟",
+    "format-icons": { "headphone": "󰋋", "default": ["󰕿", "󰖀", "󰕾"] },
+    "tooltip-format": "{desc}  {volume}%",
+    "scroll-step": 5,
+    "on-click": "pavucontrol",
+    "on-click-right": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+  },
+  "battery": {
+    "states": { "warning": 25, "critical": 10 },
+    "format": "{icon} {capacity}%",
+    "format-charging": "󰂄 {capacity}%",
+    "format-full": "󰁹",
+    "format-icons": ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"],
+    "tooltip-format": "{timeTo}\n{power:.1f} W"
+  },
+  "custom/control": {
+    "format": "󰍜",
+    "tooltip-format": "Control centre",
+    "on-click": "swaync-client -t -sw",
+    "on-click-right": "swaync-client -d -sw"
+  },
+  "clock": {
+    "format": "{:%a %d %b  %H:%M}",
+    "tooltip-format": "<tt>{calendar}</tt>",
+    "calendar": {
+      "mode": "month",
+      "format": { "today": "<span color='#0a84ff'><b>{}</b></span>" }
+    },
+    "actions": { "on-scroll-up": "shift_up", "on-scroll-down": "shift_down" }
+  }
+}

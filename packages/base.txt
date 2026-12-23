@@ -2,9 +2,7 @@
 base-devel
 git
 curl
-rsync
 jq
-socat
 pipewire
 pipewire-alsa
 pipewire-pulse
@@ -16,6 +14,7 @@ bluez
 bluez-utils
 blueman
 upower
+pciutils
 power-profiles-daemon
 zram-generator
 xdg-user-dirs
