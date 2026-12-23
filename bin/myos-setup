@@ -52,7 +52,10 @@ setup_user() {
     [[ ! -d $stamp ]] || echo "Previous settings of $user are in $stamp"
 }
 
-(( drivers )) && install_drivers
+# A download problem must not abort the whole installation.
+if (( drivers )) && ! install_drivers; then
+    echo "The GPU drivers were not installed. Run this again when online: sudo myos-setup $*" >&2
+fi
 for unit in sddm.service NetworkManager.service bluetooth.service power-profiles-daemon.service cups.socket; do
     systemctl enable "$unit" 2>/dev/null || echo "Skipped $unit (not installed)"
 done

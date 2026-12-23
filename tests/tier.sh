@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks which tier myos-tier picks for common machines, using a fake /sys.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit
 failed=0
 card() { # card N driver device boot_vga [vram]
     local d=$sys/class/drm/card$1/device

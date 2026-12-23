@@ -38,7 +38,7 @@ class Socket:
 
 
 class VM:
-    WIDTH, HEIGHT = 1366, 768
+    WIDTH, HEIGHT = 1440, 900
 
     def __init__(self, folder, *extra, memory="6G"):
         self.folder = Path(folder)
@@ -47,7 +47,7 @@ class VM:
             (self.folder / name).unlink(missing_ok=True)
         self.process = subprocess.Popen([
             "qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "4", "-m", memory, "-machine", "q35",
-            "-device", f"virtio-vga-gl,xres={self.WIDTH},yres={self.HEIGHT}", "-display", "gtk,gl=on",
+            "-device", f"virtio-vga-gl,xres={self.WIDTH},yres={self.HEIGHT}", "-display", "gtk,gl=on,show-menubar=off,zoom-to-fit=on",
             "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "usb-kbd",
             "-nic", "user,model=virtio-net-pci", "-audiodev", "none,id=a", "-device", "intel-hda", "-device", "hda-duplex,audiodev=a",
             "-serial", f"file:{self.folder}/serial.log",
@@ -59,6 +59,9 @@ class VM:
         self.qmp.connect()
         self.qmp.file.readline()
         self.qmp.ask("qmp_capabilities")
+        # The guest's screen follows the size of QEMU's window.
+        subprocess.run(["xdotool", "search", "--sync", "--onlyvisible", "--name", "QEMU",
+                        "windowmove", "0", "0", "windowsize", str(self.WIDTH), str(self.HEIGHT)], timeout=30, check=False)
 
     def wait_for_agent(self, timeout=300):
         end = time.time() + timeout

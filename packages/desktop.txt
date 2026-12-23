@@ -3,6 +3,7 @@ hyprland
 labwc
 xorg-xwayland
 xdg-desktop-portal-hyprland
+xdg-desktop-portal-wlr
 xdg-desktop-portal-gtk
 hyprlock
 hypridle

@@ -8,7 +8,7 @@ arch=(any)
 url='https://github.com/ashflamer/MyOS'
 license=(custom)
 depends=(myos-theme mpvpaper hyprland labwc quickshell waybar rofi swaync awww sddm kitty thunar
-         hyprlock hypridle hyprpolkitagent xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
+         hyprlock hypridle hyprpolkitagent xdg-desktop-portal-hyprland xdg-desktop-portal-wlr xdg-desktop-portal-gtk
          ffmpeg grim slurp satty wl-clipboard cliphist wlopm brightnessctl playerctl jq libnotify
          mesa-utils pciutils qt6ct kvantum qt6-svg inter-font ttf-jetbrains-mono-nerd
          network-manager-applet blueman gsettings-desktop-schemas)
@@ -33,6 +33,13 @@ package() {
     install -Dm644 system/fonts.conf "$pkgdir/etc/fonts/conf.d/50-myos.conf"
     install -Dm644 system/zram-generator.conf "$pkgdir/usr/lib/systemd/zram-generator.conf.d/myos.conf"
     install -Dm644 system/sysctl.conf "$pkgdir/usr/lib/sysctl.d/90-myos.conf"
+    local app
+    install -dm755 "$pkgdir/usr/share/myos/hidden/applications"
+    for app in rofi rofi-theme-selector qv4l2 qvidcap thunar-bulk-rename thunar-settings thunar-volman-settings \
+        avahi-discover bssh bvnc lstopo; do
+        printf '[Desktop Entry]\nType=Application\nName=%s\nNoDisplay=true\n' "$app" \
+            > "$pkgdir/usr/share/myos/hidden/applications/$app.desktop"
+    done
     install -dm755 "$pkgdir/etc/skel/.config"
     cp -r --no-preserve=mode,ownership config/* "$pkgdir/etc/skel/.config/"
     chmod 755 "$pkgdir/etc/skel/.config/labwc/autostart"

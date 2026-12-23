@@ -73,6 +73,7 @@ try:
     check("no GPU: picks labwc and the potato tier", "labwc" in text and "potato" in text, text)
     for name in ("waybar", "qs", "swaync", "awww-daemon"):
         wait(f"light session runs {name}", f"pgrep -f '(^|/){name}( |$)'")
+    wait("light session has a password prompt agent", "pgrep -f 'hyprpolkitagent$'", 15)
     time.sleep(6)
     shot("light-desktop")
 
@@ -86,6 +87,10 @@ try:
         wait(f"Hyprland session runs {name}", f"pgrep -f '(^|/){name}( |$)'")
     wait("dock, clock and bar are on screen",
          "hyprctl layers -j | jq -e '[.. | .namespace? // empty] | contains([\"myos-dock\", \"myos-clock\", \"waybar\"])'")
+    wait("Hyprland session has a password prompt agent", "pgrep -f 'hyprpolkitagent$'", 15)
+    wait("screen sharing service runs", "systemctl --user restart xdg-desktop-portal && systemctl --user is-active xdg-desktop-portal-hyprland", 30)
+    code, text = user("hyprctl monitors -j | jq -r '.[0] | \"\\(.width)x\\(.height)\"'")
+    check("screen has the size of the VM window", text == f"{vm.WIDTH}x{vm.HEIGHT}", text)
     time.sleep(5)
     shot("desktop")
 
@@ -105,7 +110,10 @@ try:
 
     vm.key("meta_l+ret")
     wait("Super+Return opens a terminal", "hyprctl clients -j | jq -e 'any(.class == \"kitty\")'", 30)
+    time.sleep(1)
     vm.type("fastfetch")
+    vm.key("ret")
+    time.sleep(1.5)
     vm.key("meta_l+e")
     wait("Super+E opens Files", "hyprctl clients -j | jq -e 'any(.class | test(\"thunar\"; \"i\"))'", 30)
     user("setsid -f mousepad >/dev/null 2>&1")

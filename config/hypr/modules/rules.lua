@@ -3,10 +3,11 @@ return function(tier)
 
     -- Shell surfaces. ignore_alpha keeps the blur inside the rounded shape:
     -- anything more transparent than the threshold is left untouched.
+    -- Patterns must match the whole name.
     local glass = {
         { "^waybar$",             0.15 },
         { "^rofi$",               0.15 },
-        { "^swaync-",             0.15 },
+        { "^swaync-.*$",           0.15 },
         { "^myos-dock$",          0.10 },
         { "^myos-clock$",         0.05 },
         { "^myos-switcher$",      0.10 },
@@ -16,7 +17,7 @@ return function(tier)
     end
     hl.layer_rule({ match = { namespace = "^waybar$" }, blur_popups = blur })
     hl.layer_rule({ match = { namespace = "^rofi$" }, dim_around = true })
-    hl.layer_rule({ match = { namespace = "^swaync-" }, animation = "slide right" })
+    hl.layer_rule({ match = { namespace = "^swaync-.*$" }, animation = "slide right" })
     -- The dock and the switcher animate themselves; the selection box must not.
     hl.layer_rule({ match = { namespace = "^(myos-dock|myos-switcher|myos-clock|selection|hyprpicker)$" }, no_anim = true })
 

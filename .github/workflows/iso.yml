@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 env:
   REUSE_RUN: "" # debugging: take the ISO from this run instead of building it
-  VM_PACKAGES: qemu-system-x86 qemu-system-gui qemu-system-modules-opengl qemu-utils ovmf xvfb imagemagick libegl1 libgl1 libgl1-mesa-dri libavif-bin
+  VM_PACKAGES: qemu-system-x86 qemu-system-gui qemu-system-modules-opengl qemu-utils ovmf xvfb xdotool imagemagick libegl1 libgl1 libgl1-mesa-dri libavif-bin
 jobs:
   build:
     name: Build

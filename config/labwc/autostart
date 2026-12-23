@@ -1,5 +1,5 @@
 # Same programs as the Hyprland session.
-systemctl --user start hyprpolkitagent
+/usr/lib/hyprpolkitagent/hyprpolkitagent >/dev/null 2>&1 &
 myos-wallpaper restore &
 waybar -c ~/.config/waybar/labwc.jsonc >/dev/null 2>&1 &
 qs -p /usr/share/myos/shell >/dev/null 2>&1 &

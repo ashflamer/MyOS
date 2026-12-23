@@ -27,3 +27,4 @@ inter-font
 ttf-jetbrains-mono-nerd
 noto-fonts
 noto-fonts-emoji
+fastfetch

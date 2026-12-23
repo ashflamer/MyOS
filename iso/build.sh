@@ -48,9 +48,11 @@ chmod 755 "$profile"/airootfs/usr/local/bin/*
 
 # Installer defaults. Everything else is asked by archinstall.
 mkdir -p "$profile"/airootfs/usr/share/myos
+# The new system's keyring is not trusted yet, and myos-setup needs pacman.
 # The repository on the ISO is gone after the reboot, so drop or replace it.
 # shellcheck disable=SC2016
-finish='sed -i "/^\[myos\]/,/^Server/d" /etc/pacman.conf
+finish='pacman-key --init && pacman-key --populate archlinux
+sed -i "/^\[myos\]/,/^Server/d" /etc/pacman.conf
 if [ -n "@URL@" ]; then printf "\n[myos]\nSigLevel = Optional TrustAll\nServer = @URL@\n" >> /etc/pacman.conf; fi
 myos-setup $(awk -F: "\$3 >= 1000 && \$3 < 60000 {print \$1}" /etc/passwd)'
 names "$root"/packages/{base,desktop,compat}.txt | jq -R . | jq -s --arg finish "${finish//@URL@/${MYOS_REPO_URL:-}}" '{

@@ -63,7 +63,7 @@ try:
           vm.run("tail -c 2500 /tmp/install.log; tail -n 25 /var/log/archinstall/install.log")[1])
     if failures:
         sys.exit(1)
-    print(vm.run("grep -a -A40 myos-setup /var/log/archinstall/install.log | tail -n 15; tail -n 8 /mnt/etc/pacman.conf; ls -A /mnt/home/asha/.config")[1])
+    print(vm.run("grep -aiE 'keyring|pacman-key|trust|not installed' /var/log/archinstall/install.log | cut -c1-200 | tail -n 25; tail -n 8 /mnt/etc/pacman.conf; ls -A /mnt/home/asha/.config")[1])
     vm.run("sync; umount -R /mnt; systemctl poweroff", timeout=20)
     vm.process.wait(90)
 except Exception as error:
@@ -87,7 +87,7 @@ try:
     subprocess.run(["import", "-window", "root", str(out / "installed-desktop.png")], check=False)
     code, text = vm.run("for p in waybar qs swaync; do pgrep -u asha -f \"(^|/)$p( |$)\" >/dev/null || echo missing $p; done")
     check("bar, dock and notifications run", text == "", text)
-    code, text = vm.run("pacman -Q myos-desktop myos-theme wine && ! grep -q '^\\[myos\\]' /etc/pacman.conf && pacman -Sy >/dev/null && echo fine")
+    code, text = vm.run("pacman -Q myos-desktop myos-theme wine vulkan-swrast && ! grep -q '^\\[myos\\]' /etc/pacman.conf && pacman -Sy >/dev/null && echo fine")
     check("packages are in place and pacman still works", text.endswith("fine"), text)
     code, text = vm.run("systemctl --failed --no-legend")
     check("no failed services", text == "", text)

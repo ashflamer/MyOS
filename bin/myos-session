@@ -9,6 +9,8 @@ mkdir -p "$state"
 [[ $want == auto ]] && want=$(myos-tier session)
 
 exec > >(tail -c 1M > "$state/session.log") 2>&1
+# Hides tools that are not meant to be started from a menu.
+export XDG_DATA_DIRS=/usr/share/myos/hidden:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
 echo "session: $want, tier: $(myos-tier)"
 if [[ $want == hyprland ]]; then
     export XDG_CURRENT_DESKTOP=Hyprland

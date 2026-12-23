@@ -11,6 +11,7 @@ Scope {
     property bool open: false
     property var items: []
     property int index: 0
+    property var picked: null
 
     function show() {
         const windows = Apps.byRecency();
@@ -27,8 +28,9 @@ Scope {
         if (!loader.active) delay.restart();
     }
     function commit() {
-        if (open) items[index]?.window?.activate();
+        picked = open ? items[index]?.window ?? null : null;
         close();
+        if (picked) handOver.restart();
     }
     function close() {
         delay.stop();
@@ -37,6 +39,9 @@ Scope {
         items = [];
     }
 
+    // Hyprland ignores focus changes while the overlay holds the keyboard, so the
+    // window is activated once the overlay is gone.
+    Timer { id: handOver; interval: 25; onTriggered: root.picked?.activate() }
     Timer { id: delay; interval: 90; onTriggered: loader.active = root.open }
 
     GlobalShortcut { appid: "myos"; name: "switcher-next";   description: "Next window";       onPressed: root.step(1) }
