@@ -10,6 +10,7 @@ wireplumber
 rtkit
 pavucontrol
 networkmanager
+ufw
 network-manager-applet
 bluez
 bluez-utils

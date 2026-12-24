@@ -8,7 +8,7 @@ arch=(any)
 url='https://github.com/ashflamer/MyOS'
 license=(custom)
 depends=(myos-theme mpvpaper hyprland labwc quickshell waybar rofi swaync awww sddm kitty thunar
-         hyprlock hypridle mate-polkit xdg-desktop-portal-hyprland xdg-desktop-portal-wlr xdg-desktop-portal-gtk
+         hyprlock hypridle swayidle mate-polkit xdg-desktop-portal-hyprland xdg-desktop-portal-wlr xdg-desktop-portal-gtk
          ffmpeg grim slurp satty wl-clipboard cliphist wlopm brightnessctl playerctl jq libnotify
          mesa-utils pciutils qt6ct kvantum qt6-svg inter-font ttf-jetbrains-mono-nerd
          network-manager-applet blueman gsettings-desktop-schemas)

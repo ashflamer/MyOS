@@ -1,0 +1,17 @@
+#!/bin/sh
+# Locks the screen and returns once it is locked, so that a laptop does not fall
+# asleep with the desktop still in view. The compositor keeps the screen covered
+# if hyprlock dies; it is then started again to ask for the password.
+log=$XDG_RUNTIME_DIR/myos-lock.log
+exec 9> "$XDG_RUNTIME_DIR/myos-lock"
+if flock -n 9; then # held by the line below for as long as the screen is locked
+    : > "$log"
+    setsid -f sh -c 'for try in 1 2 3 4 5; do stdbuf -oL hyprlock && break; sleep 1; done' > "$log" 2>&1
+fi
+exec 9>&-
+for _ in $(seq 40); do
+    grep -q "onLockLocked" "$log" && exit
+    sleep 0.1
+done
+notify-send -u critical "The screen is not locked" "See $log"
+exit 1

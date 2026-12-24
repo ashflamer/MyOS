@@ -17,7 +17,7 @@ failures = []
 # What bin/, config/ and shell/ start by name.
 PROGRAMS = """awww blueman-manager brightnessctl btop cliphist eglinfo ffmpeg firefox flock file-roller grim
 hypridle hyprlock hyprpicker hyprsunset imv jq kitty lspci mousepad mpv mpvpaper nm-connection-editor notify-send
-nwg-look pavucontrol playerctl qt6ct rofi satty slurp swaync-client thunar waybar wl-copy wl-paste wlopm wpctl""".split()
+nwg-look pavucontrol playerctl qt6ct rofi satty slurp swayidle swaync-client thunar waybar wl-copy wl-paste wlopm wpctl""".split()
 
 
 def check(name, ok, detail=""):
@@ -62,6 +62,58 @@ def clients():
         return []
 
 
+def lock_screen(session):
+    """The lock screen covers the desktop, refuses a wrong password and survives a crash."""
+    vm.run("echo live:secret | chpasswd")
+    terminals = "pgrep -xc kitty"
+    before = user(terminals)[1]
+    vm.key("meta_l+l")
+    locked = wait(f"{session}: Super+L locks the screen", "grep -q onLockLocked $XDG_RUNTIME_DIR/myos-lock.log && pidof hyprlock", 15)
+    time.sleep(2)
+    subprocess.run(["import", "-window", "root", str(out / f"lock-{session}.png")], check=False)
+    if locked:
+        vm.key("meta_l+ret")
+        vm.key("meta_l+spc")
+        time.sleep(3)
+        check(f"{session}: shortcuts do nothing on the lock screen", user(terminals)[1] == before and user("pgrep -x rofi")[0] != 0)
+        for _ in range(12):  # what those shortcuts may have typed
+            vm.key("backspace")
+        vm.type("wrong")
+        vm.key("ret")
+        time.sleep(4)
+        check(f"{session}: a wrong password is refused", user("pidof hyprlock")[0] == 0)
+        old = user("pidof hyprlock")[1]
+        user("pkill -9 -x hyprlock")
+        time.sleep(0.5)
+        vm.key("meta_l+ret")
+        subprocess.run(["import", "-window", "root", str(out / f"lock-{session}-crashed.png")], check=False)
+        wait(f"{session}: a crashed lock screen comes back", f"p=$(pidof hyprlock) && [ $p != {old} ] && grep -c onLockLocked $XDG_RUNTIME_DIR/myos-lock.log | grep -qx 2", 15)
+        check(f"{session}: nothing opened while it was gone", user(terminals)[1] == before)
+        time.sleep(3)
+        for _ in range(12):
+            vm.key("backspace")
+        vm.type("secret")
+        vm.key("ret")
+        wait(f"{session}: the right password unlocks", "! pidof hyprlock", 15)
+        time.sleep(1)
+        user("setsid -f kitty >/dev/null 2>&1")  # the desktop works again
+        wait(f"{session}: the desktop is back", f"[ $({terminals}) -gt {before} ]", 15)
+        user("pkill -x kitty")
+        # Go to sleep, except that the last step notes what is on the screen instead.
+        vm.run("d=/run/systemd/system/systemd-suspend.service.d; mkdir -p $d; rm -f /run/asleep /run/user/1000/myos-lock.log; "
+               "printf '[Service]\\nExecStart=\\nExecStart=/bin/sh -c \"{ grep -c onLockLocked /run/user/1000/myos-lock.log; pidof hyprlock; } > /run/asleep 2>&1\"\\n' > $d/test.conf; "
+               "systemctl daemon-reload; systemctl suspend")
+        wait(f"{session}: going to sleep works", "test -s /run/asleep", 20, as_user=False)
+        text = vm.run("cat /run/asleep")[1]
+        check(f"{session}: the screen is locked before the computer sleeps", re.fullmatch(r"1\n\d+", text), text)
+        time.sleep(3)
+        vm.type("secret")
+        vm.key("ret")
+        wait(f"{session}: the password unlocks it after waking up", "! pidof hyprlock", 15)
+    print(user("tail -n 60 $XDG_RUNTIME_DIR/myos-lock.log")[1])  # TEMPORARY
+    vm.run("passwd -d live")
+
+
 def report():
     for title, script in {
         "session.log": "tail -n 40 /home/live/.local/state/myos/session.log",
@@ -92,6 +144,12 @@ try:
     check("every program the desktop calls is installed", text == "", text)
     code, text = user("df --output=avail -m ~ | tail -1")
     check("the live system has room for files", int(text) > 1024, f"{text} MB")
+
+    lock_screen("light")
+    # Nobody on the same network may reach the live system, whose user has no password.
+    code, text = vm.run("ss -tulnpH | awk '$5 !~ /^(127\\.|\\[::1\\])/ && $5 !~ /%lo:/'")
+    print("     open to the network:", text or "nothing")
+    check("no remote login on the live system", "sshd" not in text and ":22 " not in text, text)
 
     # 2. Hyprland, with the effects on.
     vm.run("sed -i s/Session=.*/Session=myos-hyprland/ /etc/sddm.conf.d/live.conf; "
@@ -198,6 +256,8 @@ try:
     shot("control-centre")
     vm.key("meta_l+n")
     time.sleep(1)
+
+    lock_screen("hyprland")
 
     for tier in ("ultra", "lite", "potato"):
         user(f"myos-tier {tier}")

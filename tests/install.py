@@ -6,6 +6,7 @@ import json
 import subprocess
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 from vm import VM
@@ -25,6 +26,14 @@ def check(name, ok, detail=""):
     print(f"{'ok  ' if ok else 'FAIL'} {name}" + (f"\n     {detail}" if detail and not ok else ""), flush=True)
     if not ok:
         failures.append(name)
+
+
+def reachable(port):
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=6) as reply:
+            return reply.status == 200
+    except OSError:
+        return False
 
 
 def size(value, unit):
@@ -78,13 +87,18 @@ except Exception as error:
     vm.stop()
     raise
 
-vm = VM(out / "vm2", *UEFI)
+vm = VM(out / "vm2", *UEFI, forward={8021: 9999})
 try:
     vm.wait_for_agent()
     code, text = vm.run("for i in $(seq 40); do pgrep -f [s]ddm-greeter && exit 0; sleep 2; done; systemctl status sddm", timeout=100)
     check("the installed system reaches the login screen", code == 0, text)
     time.sleep(6)
     subprocess.run(["import", "-window", "root", str(out / "installed-login.png")], check=False)
+    vm.type("wrong")
+    vm.key("ret")
+    time.sleep(6)
+    code, text = vm.run("pgrep -u asha -x 'labwc|Hyprland'")
+    check("the login screen refuses a wrong password", code != 0, text)
     vm.type("secret")
     vm.key("ret")
     code, text = vm.run("for i in $(seq 30); do pgrep -u asha -x 'labwc|Hyprland' && exit 0; sleep 2; done; journalctl -b -u sddm --no-pager | tail -20", timeout=90)
@@ -99,6 +113,28 @@ try:
     check("packages are in place and pacman still works", text.endswith("fine"), text)
     code, text = vm.run("systemctl --failed --no-legend")
     check("no failed services", text == "", text)
+
+    # Security: nothing of the live system is left, and the network stays out.
+    code, text = vm.run("getent passwd live; ls /etc/sddm.conf.d 2>/dev/null; grep -rsn 'NOPASSWD\\|!authenticate' /etc/sudoers /etc/sudoers.d | grep -v ':[0-9]*:[[:space:]]*#'; "
+                        "awk -F: '$2 == \"\" {print \"no password: \" $1}' /etc/shadow; grep -rlsE 'enc_password|[$](6|y)[$]' /var/log; ls /etc/ssh/ssh_host_* 2>/dev/null")
+    check("no live user, automatic login, passwordless account or saved password", text == "", text)
+    code, text = vm.run("runuser -l asha -c 'sudo -n true'")
+    check("sudo asks for the password", code != 0, text)
+    code, text = vm.run("stat -c '%a %n' /home/asha; find / -xdev \\( -type f -o -type d ! -perm -1000 \\) -perm -0002 2>/dev/null | head")
+    check("private home folder, nothing writable by everyone", text == "700 /home/asha", text)
+    print("     setuid programs:", vm.run("find / -xdev -type f -perm -4000 -printf '%f '")[1])
+    print("     listening:", vm.run("ss -tulnpH")[1])
+    code, text = vm.run("ufw status verbose")
+    check("the firewall is on", "Status: active" in text and "deny (incoming)" in text, text)
+    vm.run("cd /var/empty && systemd-run --unit=web --collect python3 -m http.server 9999 && sleep 2")
+    check("it blocks a connection from outside", not reachable(8021))
+    vm.run("ufw allow 9999/tcp")
+    check("and lets it through once allowed", reachable(8021))
+    vm.run("ufw delete allow 9999/tcp; systemctl stop web")
+    # Setting up a machine that is reached over SSH must not lock its owner out.
+    code, text = vm.run("pacman -S --noconfirm --needed openssh >/dev/null 2>&1; systemctl enable --now sshd; systemctl disable ufw; ufw disable; "
+                        "myos-setup --no-drivers asha; systemctl is-enabled ufw; grep ^ENABLED /etc/ufw/ufw.conf; ufw show added", timeout=300)
+    check("the firewall keeps SSH open where it is in use", "allow 22/tcp" in text and "ENABLED=yes" in text, text)
 finally:
     vm.stop()
 

@@ -29,4 +29,3 @@ mat2
 macchanger
 firejail
 apparmor
-ufw
