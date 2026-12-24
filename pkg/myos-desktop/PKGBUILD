@@ -33,7 +33,6 @@ package() {
     install -Dm644 system/fonts.conf "$pkgdir/etc/fonts/conf.d/50-myos.conf"
     install -Dm644 system/zram-generator.conf "$pkgdir/usr/lib/systemd/zram-generator.conf.d/myos.conf"
     install -Dm644 system/sysctl.conf "$pkgdir/usr/lib/sysctl.d/90-myos.conf"
-    install -Dm644 system/logind.conf "$pkgdir/usr/lib/systemd/logind.conf.d/90-myos.conf"
     local app
     install -dm755 "$pkgdir/usr/share/myos/hidden/applications"
     for app in rofi rofi-theme-selector qv4l2 qvidcap thunar-bulk-rename thunar-settings thunar-volman-settings \

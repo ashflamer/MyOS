@@ -68,7 +68,7 @@ jobs:
       - name: Pack
         if: always()
         run: |
-          cd shots; for f in none; do [ -s $f.png ] && avifenc -s 3 --min 8 --max 22 $f.png $f.avif >/dev/null || true; done; for f in lock-*.png installed-*.png; do f=${f%.png}; [ -s $f.png ] && convert $f.png -resize 900x /tmp/a.png && avifenc -s 4 --min 34 --max 50 /tmp/a.png $f.avif >/dev/null || true; done
+          cd shots; for f in none; do [ -s $f.png ] && avifenc -s 3 --min 8 --max 22 $f.png $f.avif >/dev/null || true; done; for f in sleep-*.png; do f=${f%.png}; [ -s $f.png ] && convert $f.png -resize 900x /tmp/a.png && avifenc -s 4 --min 34 --max 50 /tmp/a.png $f.avif >/dev/null || true; done
           tail -c 12000 vm/serial.log > serial.txt || true
           tar cJf /tmp/p.tar.xz $(ls -S -r *.avif test.log serial.txt 2>/dev/null) && base64 -w0 /tmp/p.tar.xz | split -b 4000 -d -a 3 - /tmp/piece. ; ls -la . /tmp/piece.* | tail -80
       - { if: always(), run: "for i in 000 001 002 003 004 005 006 007 008 009; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }

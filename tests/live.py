@@ -62,6 +62,51 @@ def clients():
         return []
 
 
+def look(name):
+    """The display as seen from outside the machine."""
+    subprocess.run(["import", "-window", "root", str(out / f"{name}.png")], check=False)
+    return out / f"{name}.png"
+
+
+def difference(a, b):
+    text = subprocess.run(["compare", "-metric", "RMSE", str(a), str(b), "null:"], capture_output=True, text=True).stderr
+    return float(re.search(r"\((.+)\)", text)[1])
+
+
+# Takes the place of the last step of going to sleep: everything stops, as it would,
+# but the machine stays on so that its display can be looked at.
+SLEEP = """cat > /run/sleep.sh <<'SH'
+pkill -STOP -x 'Hyprland|labwc|hyprlock'
+pidof hyprlock > /run/asleep || echo unlocked > /run/asleep
+for i in $(seq 200); do [ -e /run/wake ] && break; sleep 0.1; done
+pkill -CONT -x 'Hyprland|labwc|hyprlock'
+SH
+d=/run/systemd/system/systemd-suspend.service.d; mkdir -p $d; rm -f /run/asleep /run/wake
+printf '[Service]\\nExecStart=\\nExecStart=/bin/sh /run/sleep.sh\\n' > $d/test.conf
+systemctl daemon-reload; systemctl suspend"""
+
+
+def sleep(session, turn):
+    """What is on the display when the computer falls asleep is the first thing to see when it wakes up."""
+    desktop = look(f"sleep-{session}-{turn}-before")
+    vm.run(SLEEP)
+    wait(f"{session}: going to sleep works ({turn})", "test -s /run/asleep", 20, as_user=False)
+    time.sleep(0.5)
+    asleep = look(f"sleep-{session}-{turn}")
+    vm.run("touch /run/wake")
+    time.sleep(3)
+    locked = look(f"sleep-{session}-{turn}-after")
+    like_lock, like_desktop = difference(asleep, locked), difference(asleep, desktop)
+    detail = f"differs from the lock screen by {like_lock:.3f}, from the desktop by {like_desktop:.3f}"
+    print("    ", detail)
+    check(f"{session}: the computer sleeps with the lock screen on display ({turn})",
+          vm.run("cat /run/asleep")[1].isdigit() and like_lock < like_desktop / 3, detail)
+    vm.type("secret")
+    vm.key("ret")
+    wait(f"{session}: the password unlocks it after waking up ({turn})", "! pidof hyprlock", 15)
+    time.sleep(1)
+
+
 def lock_screen(session):
     """The lock screen covers the desktop, refuses a wrong password and survives a crash."""
     vm.run("echo live:secret | chpasswd")
@@ -70,7 +115,7 @@ def lock_screen(session):
     vm.key("meta_l+l")
     locked = wait(f"{session}: Super+L locks the screen", "grep -q onLockLocked $XDG_RUNTIME_DIR/myos-lock.log && pidof hyprlock", 15)
     time.sleep(2)
-    subprocess.run(["import", "-window", "root", str(out / f"lock-{session}.png")], check=False)
+    look(f"lock-{session}")
     if locked:
         vm.key("meta_l+ret")
         vm.key("meta_l+spc")
@@ -86,7 +131,7 @@ def lock_screen(session):
         user("pkill -9 -x hyprlock")
         time.sleep(0.5)
         vm.key("meta_l+ret")
-        subprocess.run(["import", "-window", "root", str(out / f"lock-{session}-crashed.png")], check=False)
+        look(f"lock-{session}-crashed")
         wait(f"{session}: a crashed lock screen comes back", f"p=$(pidof hyprlock) && [ $p != {old} ] && grep -c onLockLocked $XDG_RUNTIME_DIR/myos-lock.log | grep -qx 2", 15)
         check(f"{session}: nothing opened while it was gone", user(terminals)[1] == before)
         time.sleep(3)
@@ -99,23 +144,12 @@ def lock_screen(session):
         user("setsid -f kitty >/dev/null 2>&1")  # the desktop works again
         wait(f"{session}: the desktop is back", f"[ $({terminals}) -gt {before} ]", 15)
         user("pkill -x kitty")
-        # Go to sleep, except that the last step notes what is on the screen instead.
-        vm.run("d=/run/systemd/system/systemd-suspend.service.d; mkdir -p $d; "
-               "printf '[Service]\\nExecStart=\\nExecStart=/bin/sh -c \"{ grep -c onLockLocked /run/user/1000/myos-lock.log; pidof hyprlock; } > /run/asleep 2>&1\"\\n' > $d/test.conf; "
-               "systemctl daemon-reload")
         for turn in (1, 2, 3):
-            print("     waiting for the lock:", vm.run("systemd-inhibit --list --no-legend | grep -w sleep | cut -c1-20 | xargs")[1])
-            vm.run("rm -f /run/asleep /run/user/1000/myos-lock.log; touch /run/asked; systemctl suspend")
-            wait(f"{session}: going to sleep works ({turn})", "test -s /run/asleep", 30, as_user=False)
-            text = vm.run("cat /run/asleep; echo $(stat -c %.2Y /run/asked /run/asleep)")[1]
-            print("     asked, asleep:", text.splitlines()[-1])
-            check(f"{session}: the screen is locked before the computer sleeps ({turn})", re.match(r"1\n\d+\n", text), text)
-            time.sleep(3)
-            vm.type("secret")
-            vm.key("ret")
-            if not wait(f"{session}: the password unlocks it after waking up ({turn})", "! pidof hyprlock", 15):
-                break
-            time.sleep(1)
+            sleep(session, turn)
+        if session == "hyprland":  # TEMPORARY: what the fade would have shown
+            user("sed -i 's/myos-lock --no-fade-in/myos-lock/' ~/.config/hypr/hypridle.conf; pkill -x hypridle; sleep 1; hyprctl dispatch 'hl.dsp.exec_cmd(\"hypridle\")'")
+            time.sleep(2)
+            sleep(session, "with the fade")
     vm.run("passwd -d live")
 
 
