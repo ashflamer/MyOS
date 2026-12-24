@@ -1,0 +1,14 @@
+{
+    "dock": {
+        "pinned": ["myos-install", "thunar", "firefox", "kitty", "org.xfce.mousepad", "btop"],
+        "autohide": true,
+        "magnify": true,
+        "iconSize": 50,
+        "zoom": 1.75
+    },
+    "clock": {
+        "show": true,
+        "use24h": true,
+        "position": "top"
+    }
+}

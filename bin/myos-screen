@@ -1,0 +1,9 @@
+#!/bin/sh
+# Turns the displays on or off: myos-screen on|off
+case $1 in on|off) ;; *) echo "usage: myos-screen on|off" >&2; exit 2 ;; esac
+if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
+    # The action must be spelled exactly: Hyprland toggles on unknown words.
+    hyprctl dispatch "hl.dsp.dpms({ action = \"$1\" })"
+else
+    wlopm "--$1" '*'
+fi

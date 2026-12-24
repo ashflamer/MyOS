@@ -1,0 +1,8 @@
+#!/bin/sh
+# Succeeds when the machine runs on battery.
+for supply in /sys/class/power_supply/*; do
+    [ "$(cat "$supply/type" 2>/dev/null)" = Mains ] || continue
+    [ "$(cat "$supply/online")" = 1 ] && exit 1
+    offline=1
+done
+[ -n "$offline" ]

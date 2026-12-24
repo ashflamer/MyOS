@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<!-- Lightweight session for machines without usable 3D. No blur, no animations. -->
+<labwc_config>
+  <core><gap>8</gap></core>
+  <theme>
+    <titlebar>
+      <layout>close,iconify,max:</layout>
+    </titlebar>
+    <cornerRadius>12</cornerRadius>
+    <dropShadows>no</dropShadows>
+    <font><name>Inter</name><size>10</size></font>
+  </theme>
+  <desktops number="4"/>
+  <windowSwitcher><osd show="yes" style="thumbnail"/></windowSwitcher>
+  <snapping><range>12</range><topMaximize>yes</topMaximize></snapping>
+  <keyboard>
+    <default/>
+    <keybind key="W-space"><action name="Execute" command="myos-menu spotlight"/></keybind>
+    <keybind key="W-a"><action name="Execute" command="myos-menu launchpad"/></keybind>
+    <keybind key="W-Return"><action name="Execute" command="kitty"/></keybind>
+    <keybind key="W-e"><action name="Execute" command="thunar"/></keybind>
+    <keybind key="W-b"><action name="Execute" command="firefox"/></keybind>
+    <keybind key="W-v"><action name="Execute" command="myos-menu clipboard"/></keybind>
+    <keybind key="W-n"><action name="Execute" command="swaync-client -t -sw"/></keybind>
+    <keybind key="W-w"><action name="Execute" command="myos-menu wallpaper"/></keybind>
+    <keybind key="W-g"><action name="Execute" command="myos-menu tier"/></keybind>
+    <keybind key="W-Escape"><action name="Execute" command="myos-menu power"/></keybind>
+    <keybind key="W-l"><action name="Execute" command="loginctl lock-session"/></keybind>
+    <keybind key="W-q"><action name="Close"/></keybind>
+    <keybind key="W-m"><action name="Iconify"/></keybind>
+    <keybind key="W-f"><action name="ToggleFullscreen"/></keybind>
+    <keybind key="W-S-f"><action name="ToggleMaximize"/></keybind>
+    <keybind key="W-Tab"><action name="NextWindow"/></keybind>
+    <keybind key="W-Left"><action name="ToggleSnapToEdge" direction="left"/></keybind>
+    <keybind key="W-Right"><action name="ToggleSnapToEdge" direction="right"/></keybind>
+    <keybind key="W-1"><action name="GoToDesktop" to="1"/></keybind>
+    <keybind key="W-2"><action name="GoToDesktop" to="2"/></keybind>
+    <keybind key="W-3"><action name="GoToDesktop" to="3"/></keybind>
+    <keybind key="W-4"><action name="GoToDesktop" to="4"/></keybind>
+    <keybind key="W-S-1"><action name="SendToDesktop" to="1"/></keybind>
+    <keybind key="W-S-2"><action name="SendToDesktop" to="2"/></keybind>
+    <keybind key="W-S-3"><action name="SendToDesktop" to="3"/></keybind>
+    <keybind key="W-S-4"><action name="SendToDesktop" to="4"/></keybind>
+    <keybind key="Print"><action name="Execute" command="myos-screenshot area"/></keybind>
+    <keybind key="S-Print"><action name="Execute" command="myos-screenshot screen"/></keybind>
+    <keybind key="XF86AudioRaiseVolume"><action name="Execute" command="wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"/></keybind>
+    <keybind key="XF86AudioLowerVolume"><action name="Execute" command="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"/></keybind>
+    <keybind key="XF86AudioMute"><action name="Execute" command="wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"/></keybind>
+    <keybind key="XF86MonBrightnessUp"><action name="Execute" command="brightnessctl -e4 -n2 set 5%+"/></keybind>
+    <keybind key="XF86MonBrightnessDown"><action name="Execute" command="brightnessctl -e4 -n2 set 5%-"/></keybind>
+  </keyboard>
+  <mouse><default/></mouse>
+  <libinput>
+    <device category="touchpad"><naturalScroll>yes</naturalScroll><tap>yes</tap></device>
+  </libinput>
+</labwc_config>

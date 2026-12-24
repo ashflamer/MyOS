@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=MyOS Light
+Comment=labwc: no blur, no animations, very little memory
+Exec=myos-session labwc
+Type=Application
+DesktopNames=labwc;wlroots

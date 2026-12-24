@@ -1,0 +1,16 @@
+// Menu bar for the lightweight labwc session. Keys set here win over the include.
+{
+  "include": ["~/.config/waybar/config.jsonc"],
+  "modules-left": ["custom/logo", "wlr/taskbar"],
+  "modules-center": ["ext/workspaces"],
+  "wlr/taskbar": {
+    "format": "{app_id}",
+    "active-first": true,
+    "on-click": "activate"
+  },
+  "ext/workspaces": {
+    "format": " ",
+    "on-click": "activate",
+    "sort-by-number": true
+  }
+}

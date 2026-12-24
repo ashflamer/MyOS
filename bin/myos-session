@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Starts the desktop. "auto" (the default MyOS entry on the login screen) takes
+# Hyprland when the GPU can run it and labwc when it cannot.
+set -uo pipefail
+want=${1:-auto}
+state="${XDG_STATE_HOME:-$HOME/.local/state}/myos"
+mkdir -p "$state"
+[[ -s $state/tier ]] || myos-tier auto >/dev/null
+[[ $want == auto ]] && want=$(myos-tier session)
+
+exec > >(stdbuf -o0 head -c 1M > "$state/session.log"; cat > /dev/null) 2>&1  # at most 1 MB
+# Hides tools that are not meant to be started from a menu.
+export XDG_DATA_DIRS=/usr/share/myos/hidden:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+echo "session: $want, tier: $(myos-tier)"
+if [[ $want == hyprland ]]; then
+    export XDG_CURRENT_DESKTOP=Hyprland
+    start-hyprland && exit
+    echo "Hyprland failed ($?), falling back to labwc"
+fi
+export XDG_CURRENT_DESKTOP=labwc:wlroots
+# Without a GPU the CPU does the drawing; pixman is much faster at it than GL.
+[[ $(myos-tier session) == labwc ]] && export WLR_RENDERER=pixman QT_QUICK_BACKEND=software GSK_RENDERER=cairo
+exec labwc

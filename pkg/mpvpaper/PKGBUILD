@@ -1,0 +1,21 @@
+# Live wallpaper player. Built here because it is only in the AUR.
+pkgname=mpvpaper
+pkgver=1.9
+pkgrel=1
+pkgdesc='Video wallpapers for wlroots-style compositors, played by mpv'
+arch=(x86_64)
+url='https://github.com/GhostNaN/mpvpaper'
+license=(GPL-3.0-or-later)
+depends=(glibc libglvnd mpv wayland)
+makedepends=(meson ninja wayland-protocols)
+options=(!debug)
+source=("$pkgname-$pkgver.tar.gz::https://codeload.github.com/GhostNaN/mpvpaper/tar.gz/refs/tags/$pkgver")
+sha256sums=('6de941b54941cfd5d00bac62d10ef47c1338f237dac4c78a7185d0f8d30cd4d1')
+
+build() {
+    arch-meson "$pkgname-$pkgver" build
+    meson compile -C build
+}
+package() {
+    meson install -C build --destdir "$pkgdir"
+}

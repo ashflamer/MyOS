@@ -1,0 +1,2 @@
+# Optional, from the AUR. mpvpaper is AUR-only too, but pkg/mpvpaper builds it.
+linux-wallpaperengine-git

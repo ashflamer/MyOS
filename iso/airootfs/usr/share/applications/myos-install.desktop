@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install MyOS
+Comment=Put MyOS on this computer
+Exec=kitty --class myos-float myos-install
+Icon=system-software-install
+Categories=System;

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Installs MyOS with archinstall, pre-filled with the MyOS packages and setup.
+set -euo pipefail
+cat <<'TEXT'
+MyOS installer
+
+The next screen is archinstall. MyOS has filled in most of it. You still choose:
+  - Disk configuration   which disk or partitions to use
+  - Authentication       your user name and password (make the user a sudoer)
+  - Locales, Timezone    if the defaults are not yours
+Then pick "Install". It downloads about 3 GB, so stay connected.
+
+TEXT
+if ! curl -sfo /dev/null --max-time 8 https://archlinux.org; then
+    echo "There is no internet connection. Join a network first (icon in the top bar)."
+    read -rp "Press Enter to close. "
+    exit 1
+fi
+read -rp "Press Enter to start. "
+sudo archinstall --config /usr/share/myos/install.json --skip-wifi-check "$@" ||
+    echo "The installation did not finish. The log is /var/log/archinstall/install.log"
+read -rp "Press Enter to close. "

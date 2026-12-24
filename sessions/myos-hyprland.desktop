@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=MyOS Hyprland
+Comment=Always Hyprland, even where MyOS would pick the light session
+Exec=myos-session hyprland
+Type=Application
+DesktopNames=Hyprland

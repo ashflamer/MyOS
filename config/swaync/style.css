@@ -1,0 +1,26 @@
+:root {
+  --cc-bg: rgba(20, 22, 31, 0.72);
+  --noti-border-color: rgba(255, 255, 255, 0.14);
+  --noti-bg: 36, 38, 50;
+  --noti-bg-alpha: 0.74;
+  --noti-bg-darker: rgba(255, 255, 255, 0.08);
+  --noti-bg-hover: rgba(255, 255, 255, 0.16);
+  --noti-bg-focus: rgba(255, 255, 255, 0.10);
+  --bg-selected: #0a84ff;
+  --border-radius: 16px;
+  --font-size-body: 13px;
+  --font-size-summary: 14px;
+}
+* { font-family: "Inter", "JetBrainsMono Nerd Font", sans-serif; }
+.control-center {
+  border-radius: 22px;
+  border: 1px solid var(--noti-border-color);
+  padding: 6px;
+}
+.widget-buttons-grid button {
+  border-radius: 16px;
+  min-height: 46px;
+  font-size: 20px;
+}
+.widget-buttons-grid button.toggle:checked { background: var(--bg-selected); }
+.widget-volume, .widget-backlight, .widget-mpris-player { border-radius: 16px; }

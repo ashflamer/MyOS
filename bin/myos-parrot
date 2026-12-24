@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Parrot OS tools on MyOS, in two layers:
+#   myos-parrot tools   security and privacy tools from the Arch repositories
+#   myos-parrot box     Parrot's official container (about 5 GB) with its tools
+#                       and its apt repositories; shares your home folder
+#   myos-parrot enter   open a shell in that container
+set -euo pipefail
+case ${1:-} in
+    tools)
+        mapfile -t names < <(sed 's/#.*//; /^\s*$/d' /usr/share/myos/packages/security.txt)
+        sudo pacman -S --needed "${names[@]}" ;;
+    box)
+        sudo pacman -S --needed distrobox podman
+        distrobox create --yes --name parrot --image docker.io/parrotsec/security:latest
+        echo "Ready. Open it with: myos-parrot enter"
+        echo "Show a graphical tool in Launchpad with: distrobox-export --app NAME (run inside)" ;;
+    enter) exec distrobox enter parrot ;;
+    *) sed -n '2,6s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

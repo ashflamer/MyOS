@@ -1,0 +1,12 @@
+[org.gnome.desktop.interface]
+gtk-theme='WhiteSur-Dark'
+icon-theme='WhiteSur-dark'
+cursor-theme='WhiteSur-cursors'
+cursor-size=24
+font-name='Inter 10.5'
+document-font-name='Inter 11'
+monospace-font-name='JetBrainsMono Nerd Font 10.5'
+color-scheme='prefer-dark'
+
+[org.gnome.desktop.wm.preferences]
+button-layout='close,minimize,maximize:'

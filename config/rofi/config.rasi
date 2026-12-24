@@ -1,0 +1,24 @@
+/* Shared settings. `myos-menu` picks the layout: spotlight or launchpad. */
+configuration {
+  modes: "combi,drun,window,run,recursivebrowser";
+  combi-modes: "window,drun";
+  show-icons: true;
+  icon-theme: "WhiteSur-dark";
+  terminal: "kitty";
+  drun-display-format: "{name}";
+  matching: "prefix";
+  sort: true;
+  sorting-method: "fzf";
+  steal-focus: true;
+  display-combi: "";
+  display-drun: "";
+  display-window: "";
+  display-run: "";
+  display-recursivebrowser: "";
+  combi-display-format: "{text}";
+  window-format: "{t}";
+  hover-select: true;
+  me-select-entry: "";
+  me-accept-entry: "MousePrimary";
+}
+@theme "spotlight"

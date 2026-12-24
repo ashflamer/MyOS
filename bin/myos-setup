@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Finishes an installation: drivers, services, user files. Safe to run again.
+#   sudo myos-setup [--no-drivers] USER...
+# Existing files in a user's ~/.config are moved to ~/.config-before-myos-DATE.
+set -euo pipefail
+(( EUID == 0 )) || { echo "Run it with sudo." >&2; exit 1; }
+
+drivers=1
+[[ ${1:-} == --no-drivers ]] && { drivers=0; shift; }
+(( $# )) || { sed -n '3s/^# *//p' "$0" >&2; exit 2; }
+
+install_drivers() {
+    local gpus packages=(mesa vulkan-icd-loader) id
+    gpus=$(lspci -nn -d ::03xx)
+    grep -qi '\[8086:' <<<"$gpus" && packages+=(vulkan-intel intel-media-driver libva-intel-driver)
+    grep -qi '\[1002:' <<<"$gpus" && packages+=(vulkan-radeon)
+    grep -qiE '\[(1af4|15ad|1234|1b36):' <<<"$gpus" && packages+=(vulkan-swrast)
+    if grep -qi '\[10de:' <<<"$gpus"; then
+        id=$(grep -oiE '\[10de:[0-9a-f]{4}\]' <<<"$gpus" | head -1 | cut -c7-10)
+        # The open kernel modules start at Turing (GTX 16xx, RTX 20xx).
+        if (( 16#$id >= 16#1e00 )); then
+            packages+=(nvidia-open nvidia-utils libva-nvidia-driver)
+        else
+            packages+=(vulkan-nouveau)
+            echo "This NVIDIA card needs an older driver than Arch ships. It will use nouveau."
+            echo "For the proprietary driver install nvidia-580xx-dkms (GTX 750 to 10xx) from the AUR."
+        fi
+    fi
+    pacman -S --needed --noconfirm "${packages[@]}"
+}
+
+setup_user() {
+    local user=$1 home group stamp item
+    home=$(getent passwd "$user" | cut -d: -f6)
+    group=$(id -gn "$user")
+    stamp=$home/.config-before-myos-$(date +%Y%m%d-%H%M%S)
+    [[ -d $home ]] || { echo "No home directory for $user" >&2; return 1; }
+    for item in /etc/skel/.config/*; do
+        local target=$home/.config/${item##*/}
+        diff -rq "$item" "$target" >/dev/null 2>&1 && continue
+        if [[ -e $target ]]; then
+            install -d -o "$user" -g "$group" "$stamp"
+            mv "$target" "$stamp/"
+        fi
+        install -d -o "$user" -g "$group" "$home/.config"
+        cp -R "$item" "$target"
+        chown -R "$user:$group" "$target"
+    done
+    # Personal overrides survive a re-run.
+    if [[ -f $stamp/hypr/user.lua ]]; then cp -p "$stamp/hypr/user.lua" "$home/.config/hypr/user.lua"; fi
+    if [[ -f $stamp/myos/shell.json ]]; then cp -p "$stamp/myos/"* "$home/.config/myos/"; fi
+    [[ ! -d $stamp ]] || echo "Previous settings of $user are in $stamp"
+}
+
+# A download problem must not abort the whole installation.
+if (( drivers )) && ! install_drivers; then
+    echo "The GPU drivers were not installed. Run this again when online: sudo myos-setup $*" >&2
+fi
+for unit in sddm.service NetworkManager.service bluetooth.service power-profiles-daemon.service cups.socket; do
+    systemctl enable "$unit" 2>/dev/null || echo "Skipped $unit (not installed)"
+done
+for user; do setup_user "$user"; done
+# Preselect MyOS on the login screen, unless one of its sessions was used last.
+# SDDM would otherwise offer plain Hyprland, which has no fallback for weak GPUs.
+state=$(getent passwd sddm | cut -d: -f6)
+if [[ -n $state ]] && ! grep -qs '^Session=.*/myos' "$state/state.conf"; then
+    install -d -m 750 -o sddm -g sddm "$state"
+    printf '[Last]\nSession=/usr/share/wayland-sessions/myos.desktop\nUser=%s\n' "$1" > "$state/state.conf"
+    chown sddm:sddm "$state/state.conf"
+fi
+if command -v flatpak >/dev/null; then
+    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo ||
+        echo "Could not reach Flathub; add it later with: flatpak remote-add flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
+fi

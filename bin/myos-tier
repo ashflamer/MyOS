@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Picks how much eye candy this GPU can afford.
+#   myos-tier               print the current tier
+#   myos-tier detect        look at the hardware, print the tier that fits
+#   myos-tier session       print the session that fits: hyprland or labwc
+#   myos-tier auto          detect and save
+#   myos-tier ultra|balanced|lite|potato    save and apply
+#   myos-tier icon          JSON for Waybar
+set -euo pipefail
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/myos"
+drm="${MYOS_SYSFS:-/sys}/class/drm" # overridden by the tests
+
+# The card the firmware booted on: on hybrid laptops that is the integrated one,
+# which is also the one the desktop renders on.
+primary_card() {
+    local card first=
+    for card in "$drm"/card[0-9] "$drm"/card[0-9][0-9]; do
+        [[ -e $card/device/vendor ]] || continue
+        first=${first:-$card}
+        if [[ $(cat "$card/device/boot_vga" 2>/dev/null) == 1 ]]; then echo "$card"; return; fi
+    done
+    [[ -n $first ]] && echo "$first"
+}
+
+detect() {
+    local card driver id vram
+    card=$(primary_card) || { echo potato; return; }
+    driver=$(basename "$(readlink -f "$card/device/driver" 2>/dev/null)")
+    id=$(cat "$card/device/device" 2>/dev/null || true)
+    case $driver in
+        nvidia) echo ultra ;;
+        amdgpu)
+            vram=$(cat "$card/device/mem_info_vram_total" 2>/dev/null || echo 0)
+            # Integrated Radeons reserve little memory of their own.
+            if (( vram >= 3 * 1024 ** 3 )); then echo ultra; else echo balanced; fi ;;
+        xe) echo balanced ;;
+        i915)
+            case $id in
+                # Gen 6 (Sandy Bridge) and older
+                0x010?|0x011?|0x012?|0x004?|0x27??|0x25??|0x29??|0x2a??|0x2e??|0xa0??) echo potato ;;
+                # Gen 7 to 8: Ivy Bridge, Bay Trail, Haswell, Broadwell, Braswell
+                0x015?|0x016?|0x0f3?|0x04??|0x0a??|0x0c??|0x0d??|0x16??|0x22b?) echo lite ;;
+                *) echo balanced ;;
+            esac ;;
+        radeon|nouveau) echo lite ;;
+        *) echo potato ;; # virtual machines, framebuffer-only, unknown
+    esac
+}
+
+# Hyprland needs real OpenGL ES 3. Without it labwc gives a usable desktop.
+session() {
+    local info
+    [[ -n $(primary_card) ]] || { echo labwc; return; }
+    info=$(eglinfo -B -p gbm 2>/dev/null || true)
+    if grep -qiE 'llvmpipe|softpipe|swrast' <<<"$info" || ! grep -qE 'OpenGL ES 3\.' <<<"$info"; then
+        echo labwc
+    else
+        echo hyprland
+    fi
+}
+
+save() { mkdir -p "$state"; echo "$1" > "$state/tier"; }
+current() { cat "$state/tier" 2>/dev/null || echo balanced; }
+
+case ${1:-} in
+    '') current ;;
+    detect) detect ;;
+    session) session ;;
+    auto) save "$(detect)"; current ;;
+    ultra|balanced|lite|potato)
+        save "$1"
+        [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || hyprctl reload >/dev/null
+        pkill -RTMIN+8 waybar || true
+        myos-wallpaper restore ;;
+    icon)
+        t=$(current)
+        declare -A icons=([ultra]=󰓅 [balanced]=󰾅 [lite]=󰾆 [potato]=󰌪)
+        printf '{"text":"%s","tooltip":"Graphics: %s","class":"%s"}\n' "${icons[$t]}" "$t" "$t" ;;
+    *) sed -n '2,8s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

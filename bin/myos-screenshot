@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# myos-screenshot area|screen|window: saves, copies, and offers to annotate.
+set -euo pipefail
+folder="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
+file="$folder/$(date +%Y-%m-%d_%H-%M-%S).png"
+mkdir -p "$folder"
+
+case ${1:-area} in
+    area) grim -g "$(slurp -b 00000055 -c ffffffcc -w 1)" "$file" ;;
+    screen) grim "$file" ;;
+    window)
+        if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+            grim -g "$(hyprctl activewindow -j | jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"')" "$file"
+        else
+            grim -g "$(slurp)" "$file"
+        fi ;;
+    *) echo "usage: myos-screenshot area|screen|window" >&2; exit 2 ;;
+esac
+
+wl-copy --type image/png < "$file"
+if [[ $(notify-send -a Screenshot -i "$file" -t 6000 -A edit=Annotate "Screenshot copied" "$(basename "$file")") == edit ]]; then
+    satty --filename "$file" --output-filename "$file"
+fi

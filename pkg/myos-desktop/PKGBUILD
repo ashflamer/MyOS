@@ -1,0 +1,46 @@
+# The MyOS desktop: configs, shell, scripts, login theme. Built from this repo
+# by pkg/build.sh, which fills in the version and exports MYOS_ROOT.
+pkgname=myos-desktop
+pkgver=0
+pkgrel=1
+pkgdesc='Glass, springs and a dock: the MyOS desktop on Hyprland and labwc'
+arch=(any)
+url='https://github.com/ashflamer/MyOS'
+license=(custom)
+depends=(myos-theme mpvpaper hyprland labwc quickshell waybar rofi swaync awww sddm kitty thunar
+         hyprlock hypridle mate-polkit xdg-desktop-portal-hyprland xdg-desktop-portal-wlr xdg-desktop-portal-gtk
+         ffmpeg grim slurp satty wl-clipboard cliphist wlopm brightnessctl playerctl jq libnotify
+         mesa-utils pciutils qt6ct kvantum qt6-svg inter-font ttf-jetbrains-mono-nerd
+         network-manager-applet blueman gsettings-desktop-schemas)
+optdepends=('linux-wallpaperengine-git: Wallpaper Engine scenes'
+            'hyprsunset: night light button'
+            'distrobox: Parrot toolbox (myos-parrot)')
+backup=(etc/fonts/conf.d/50-myos.conf)
+
+package() {
+    cd "$MYOS_ROOT"
+    install -Dm755 -t "$pkgdir/usr/bin" bin/*
+    install -Dm644 -t "$pkgdir/usr/share/myos/shell" shell/*.qml
+    install -Dm644 -t "$pkgdir/usr/share/myos/wallpapers" wallpapers/aurora.mp4 wallpapers/aurora.jpg
+    install -Dm644 -t "$pkgdir/usr/share/myos/packages" packages/*.txt
+    install -Dm644 -t "$pkgdir/usr/share/wayland-sessions" sessions/*.desktop
+    install -Dm644 -t "$pkgdir/usr/share/sddm/themes/myos" sddm/myos/*
+    install -Dm644 wallpapers/aurora.jpg "$pkgdir/usr/share/sddm/themes/myos/background.jpg"
+    install -Dm644 wallpapers/aurora-blurred.jpg "$pkgdir/usr/share/sddm/themes/myos/background-blurred.jpg"
+    # Sorts after sddm's own default.conf, so it wins; /etc/sddm.conf.d still overrides it.
+    install -Dm644 system/sddm.conf "$pkgdir/usr/lib/sddm/sddm.conf.d/myos.conf"
+    install -Dm644 system/myos.gschema.override "$pkgdir/usr/share/glib-2.0/schemas/90_myos.gschema.override"
+    install -Dm644 system/fonts.conf "$pkgdir/etc/fonts/conf.d/50-myos.conf"
+    install -Dm644 system/zram-generator.conf "$pkgdir/usr/lib/systemd/zram-generator.conf.d/myos.conf"
+    install -Dm644 system/sysctl.conf "$pkgdir/usr/lib/sysctl.d/90-myos.conf"
+    local app
+    install -dm755 "$pkgdir/usr/share/myos/hidden/applications"
+    for app in rofi rofi-theme-selector qv4l2 qvidcap thunar-bulk-rename thunar-settings thunar-volman-settings \
+        avahi-discover bssh bvnc lstopo xgps xgpsspeed; do
+        printf '[Desktop Entry]\nType=Application\nName=%s\nNoDisplay=true\n' "$app" \
+            > "$pkgdir/usr/share/myos/hidden/applications/$app.desktop"
+    done
+    install -dm755 "$pkgdir/etc/skel/.config"
+    cp -r --no-preserve=mode,ownership config/* "$pkgdir/etc/skel/.config/"
+    chmod 755 "$pkgdir/etc/skel/.config/labwc/autostart"
+}
