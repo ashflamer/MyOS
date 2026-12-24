@@ -10,7 +10,7 @@ concurrency:
   group: iso-${{ github.ref }}
   cancel-in-progress: true
 env:
-  REUSE_RUN: "" # debugging: take the ISO from this run instead of building it
+  REUSE_RUN: "51639399954" # debugging: take the ISO from this run instead of building it
   VM_PACKAGES: qemu-system-x86 qemu-system-gui qemu-system-modules-opengl qemu-utils ovmf xvfb xdotool imagemagick libegl1 libgl1 libgl1-mesa-dri
 jobs:
   build:

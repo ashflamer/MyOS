@@ -27,9 +27,16 @@ light session that looks the same and skips the effects.
    or use Ventoy, Rufus or balenaEtcher.
 4. Turn off Secure Boot and start from the stick. You land on the live desktop.
    If the screen stays black, restart and pick **MyOS (safe graphics)**.
-5. Connect to the internet and click **Install MyOS** in the dock. Choose a disk
-   and a user, then *Install*.
-6. Restart and log in. The session, shown at the bottom left, should say **MyOS**.
+5. Try the live desktop first: Wi-Fi, sound, touchpad and brightness keys. What works
+   there works after installing.
+6. Click the network icon in the top bar to join your Wi-Fi, then **Install MyOS** in
+   the dock. It asks for a disk, a user name, a password and your country. **It erases
+   the whole disk**, but only after you type `yes`.
+7. Restart, pull out the stick and log in. The session, shown at the bottom left,
+   should say **MyOS**.
+
+For another disk layout, disk encryption or another language, open a
+terminal and run `myos-install --menus` instead. It opens the menus of archinstall.
 
 ### On an existing Arch installation
 
@@ -53,7 +60,8 @@ Parrot-style tools; `--no-drivers` leaves graphics drivers alone.
 
 ### Updating
 
-`sudo pacman -Syu` updates everything that comes from Arch. For a newer MyOS itself,
+Open **System Update** from Spotlight now and then. It updates everything that comes
+from Arch (`sudo pacman -Syu`) and the apps from the store. For a newer MyOS itself,
 run `git pull && ./install.sh` in a clone of this repository. That also works after
 installing from the ISO.
 
@@ -121,7 +129,7 @@ guides on the web do not apply.
 | You want | Use |
 |---|---|
 | Windows programs | Double-click the `.exe` (Wine), or `winetricks` for extras |
-| Flathub apps | `flatpak install flathub APP` |
+| Apps such as Spotify, VLC or LibreOffice | **Software** in the dock (Flathub), or `flatpak install flathub APP` |
 | `.deb` packages and Debian tools | `distrobox create -i debian` |
 | Parrot OS tools | `myos-parrot tools` (from Arch) or `myos-parrot box` (Parrot's own container) |
 | AppImages | Make the file executable and run it |
@@ -143,9 +151,9 @@ What is set up for you:
 
 What to know:
 
-- The disk is not encrypted unless you ask for it: choose *Disk encryption* under
-  *Disk configuration* in the installer. Without it, someone who takes the laptop can
-  read your files.
+- The disk is not encrypted unless you ask for it: install with `myos-install --menus`
+  and choose *Disk encryption* under *Disk configuration*. Without it, someone who
+  takes the laptop can read your files.
 - Secure Boot has to stay off.
 - Clipboard history is kept on disk in your home folder, unencrypted. Password
   managers that mark what they copy (KeePassXC does) are left out. Clear it with
@@ -169,9 +177,10 @@ pkg/build.sh            # packages, into out/repo
 sudo iso/build.sh       # the ISO, into out/
 ```
 
-CI does the same on every push. It then boots the ISO in a virtual machine, uses the
-desktop with real key presses and mouse moves ([`tests/live.py`](tests/live.py)), and
-installs it onto an empty disk and logs in ([`tests/install.py`](tests/install.py)). It
+CI does the same on every push. It then boots the ISO in virtual machines and uses the
+desktop with real key presses and mouse moves ([`tests/live.py`](tests/live.py)). Two of
+them hold another Linux first: the test replaces it through the installer's questions,
+logs in and does everyday things ([`tests/install.py`](tests/install.py)). It
 also runs `install.sh` on a plain Arch, and starts every tool of `myos-parrot`
 ([`tests/tools.sh`](tests/tools.sh)) when that list changes.
 

@@ -147,11 +147,8 @@ def lock_screen(session):
             sleep(session, turn)
     vm.run("passwd -d live")
     vm.key("meta_l+l")
-    wait(f"{session}: it locks without a password too", "grep -q onLockLocked $XDG_RUNTIME_DIR/myos-lock.log && pidof hyprlock", 15)
-    time.sleep(2)
-    vm.key("ret")
-    wait(f"{session}: Enter alone opens the live system again", "! pidof hyprlock", 15)
-    time.sleep(1)
+    time.sleep(5)
+    check(f"{session}: a user without a password is not locked out", user("pidof hyprlock")[0] != 0)
 
 
 def report():

@@ -166,7 +166,10 @@ try:
     vm.wait_for_agent()
     code, text = vm.run(OLD + "; sync")
     check("an older Linux is on the disk", code == 0, text)
-    vm.run("systemctl --no-block poweroff")
+    try:
+        vm.run("systemctl --no-block poweroff")
+    except (OSError, ValueError):
+        pass  # the connection goes away with the machine
     vm.wait_until_off()
 finally:
     vm.stop()
