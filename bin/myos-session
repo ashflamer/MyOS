@@ -12,6 +12,7 @@ exec > >(stdbuf -o0 head -c 1M > "$state/session.log"; cat > /dev/null) 2>&1  # 
 # Hides tools that are not meant to be started from a menu.
 export XDG_DATA_DIRS=/usr/share/myos/hidden:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
 echo "session: $want, tier: $(myos-tier)"
+xdg-user-dirs-update # Documents, Downloads, Pictures, ...
 if [[ $want == hyprland ]]; then
     export XDG_CURRENT_DESKTOP=Hyprland
     start-hyprland && exit

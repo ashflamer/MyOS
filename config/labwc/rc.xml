@@ -12,7 +12,7 @@
   </theme>
   <desktops number="4"/>
   <windowSwitcher><osd show="yes" style="thumbnail"/></windowSwitcher>
-  <snapping><range>12</range><topMaximize>yes</topMaximize></snapping>
+  <snapping><range inner="12" outer="12"/><topMaximize>yes</topMaximize></snapping>
   <keyboard>
     <default/>
     <keybind key="W-space"><action name="Execute" command="myos-menu spotlight"/></keybind>

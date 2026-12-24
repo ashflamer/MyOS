@@ -123,7 +123,7 @@ network={
     psk="%s"
 }
 CONF
-        wpa_supplicant -B -i wlan1 -c /run/ap.conf; systemctl start systemd-networkd""" % WIFI_PASSWORD)
+        wpa_supplicant -B -i wlan1 -c /run/ap.conf; systemctl restart systemd-networkd""" % WIFI_PASSWORD)
     wait(f"{session}: the computer sees the network", "nmcli -e no -t -f SSID device wifi list ifname wlan0 --rescan yes | grep -qx 'Home Wi-Fi'", 40)
     vm.click(*NETWORK)
     time.sleep(3)
@@ -135,7 +135,7 @@ CONF
     check(f"{session}: it asks for the password", menu_open(user, "Password for Home Wi-Fi"))
     shot(f"{session}-wifi-password")
     answer("not the password")
-    end = time.time() + 60
+    end = time.time() + 25
     while time.time() < end and not menu_open(user, "That did not work"):
         time.sleep(1)
     time.sleep(1)
@@ -179,7 +179,7 @@ live = "live"
 try:
     vm.wait_for_agent()
     wait("the stick starts the desktop", "pgrep -x waybar && pgrep -f '(^|/)qs '", 120)
-    code, live_firmware = vm.run("pacman -Qq | grep -E 'firmware|regdb'")
+    code, live_firmware = vm.run("pacman -Qq 2>/dev/null | grep -E 'firmware|regdb'")
     # As it is when somebody looked through the old files first.
     vm.run(f"udisksctl mount -b {'/dev/vgmint/root' if uefi else DISK + '1'}; swapon {'/dev/vgmint/swap_1' if uefi else DISK + '2'}")
     note(vm.run(f"lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS {DISK}")[1])
@@ -311,6 +311,7 @@ def security():
 def everyday():
     """What people do with a computer, with the mouse and the keyboard."""
     # Every icon of the dock
+    readable_terminals(user)
     for position, name in enumerate(("gnome-software", "thunar", "firefox", "kitty", "mousepad", "btop"), 1):
         click_dock(position)
         end = time.time() + 45
@@ -319,8 +320,13 @@ def everyday():
         check(f"the dock opens {name}", running(name, user))
         time.sleep(15 if name == "gnome-software" else 5)
         shot(f"use-{position}-{name}")
+        if name == "btop":
+            text = terminal(user)
+            check("the system monitor fits its window", "too small" not in text and "cpu" in text, text[-600:])
         if name == "firefox":
-            vm.key("ctrl+l")
+            time.sleep(20)  # the first start takes longer and shows a welcome page
+            vm.key("ctrl+t")
+            time.sleep(2)
             answer("https://example.com")
             time.sleep(8)
             shot("use-website")
@@ -346,17 +352,17 @@ PDF""", user=user)
     for name in ("letter.txt", "photo.jpg", "film.mp4", "song.mp3", "invoice.pdf", "parcel.zip"):
         vm.run("setsid -f thunar ~/Test >/dev/null 2>&1", user=user)
         time.sleep(4)
-        find = f"pgrep -u {user} -af 'Test/{name}' | grep -v pgrep"
+        find = f"pgrep -u {user} -af 'Test/{name}|^/usr/bin/loupe' | grep -v pgrep"
         answer(name[:4])
         time.sleep(4)
         code, text = vm.run(find)
-        if not check(f"Enter on {name} opens it", code == 0, "meant for " + vm.run(f"xdg-mime query default $(xdg-mime query filetype ~/Test/{name}); ps -u {user} -o args= | tail -n 12", user=user)[1]):
+        if not check(f"Enter on {name} opens it", code == 0 and ("loupe" in text) == (name == "photo.jpg"), "meant for " + vm.run(f"xdg-mime query default $(xdg-mime query filetype ~/Test/{name}); ps -u {user} -o args= | tail -n 12", user=user)[1]):
             shot(f"problem-open-{name}")
         else:
             note(text.splitlines()[0][:120])
             time.sleep(3)
             shot(f"use-open-{name.split('.')[1]}")
-        vm.run(f"pkill -u {user} -f 'Test/{name}'; pkill -u {user} -x -i thunar")
+        vm.run(f"pkill -u {user} -f 'Test/{name}|^/usr/bin/loupe'; pkill -u {user} -x -i thunar")
         time.sleep(2)
 
     # Sound
@@ -379,7 +385,6 @@ PDF""", user=user)
     stick = out / "stick"
     stick.mkdir(exist_ok=True)
     (stick / "HOLIDAY.TXT").write_text("beach")
-    readable_terminals(user)
     before = set(vm.run("lsblk -dnpo NAME")[1].split())
     vm.plug_in_stick(stick)
     time.sleep(6)
@@ -408,10 +413,10 @@ PDF""", user=user)
     time.sleep(2)
     shot("use-spotlight")
     vm.key("ret")
-    wait("Spotlight starts it", "pgrep -u asha -f [f]latseal", 40)
+    wait("Spotlight starts it", "pgrep -u asha -f [F]latseal", 40)
     time.sleep(6)
     shot("use-flatseal")
-    vm.run(f"pkill -u {user} -f [f]latseal")
+    vm.run(f"pkill -u {user} -f [F]latseal")
     time.sleep(2)
 
     # Updates
@@ -453,17 +458,19 @@ try:
     shot("installed-desktop")
     code, text = vm.run("cat /home/asha/.local/state/myos/session.log; cat /var/lib/sddm/state.conf")
     check("MyOS was preselected, not plain Hyprland", "session: " in text, text)
+    code, text = vm.run("ls -d ~/{Desktop,Documents,Downloads,Music,Pictures,Videos}", user=user)
+    check("the home folder has the usual folders", code == 0, text)
     code, text = vm.run("for p in waybar qs swaync; do pgrep -u asha -f \"(^|/)$p( |$)\" >/dev/null || echo missing $p; done")
     check("dock, bar and notifications run", text == "", text)
     code, text = vm.run("pacman -Q myos-desktop myos-theme wine vulkan-swrast && ! grep -q '^\\[myos\\]' /etc/pacman.conf && pacman -Sy >/dev/null && echo fine; pacman-conf --repo-list | sort | uniq -d")
     check("packages are in place and pacman still works", text.endswith("fine"), text)
     code, text = vm.run("grep -c NoExtract.*man /etc/pacman.conf; ls /usr/share/man/man1 | wc -l")
     check("the build machine's pacman settings stay out", text.startswith("0\n") and int(text.split()[1]) > 100, text)
-    code, text = vm.run("pacman -Qq | grep -E 'firmware|regdb'")
+    code, text = vm.run("pacman -Qq 2>/dev/null | grep -E 'firmware|regdb'")
     check("it has all the device files that the stick had", not set(live_firmware.split()) - set(text.split()), f"{live_firmware}\n--\n{text}")
     code, text = vm.run("systemctl --failed --no-legend")
     check("no failed services", text == "", text)
-    code, text = vm.run("timedatectl show -p Timezone --value; hostname; findmnt -no FSTYPE,SIZE /; swapon --noheadings --show=NAME; id asha")
+    code, text = vm.run("timedatectl show -p Timezone --value; cat /etc/hostname; findmnt -no FSTYPE,SIZE /; swapon --noheadings --show=NAME; id asha")
     note(text)
     check("clock, disk and user are as chosen", text.startswith("Asia/Kolkata\nmyos\next4") and "zram" in text and "wheel" in text, text)
     note("space used: " + vm.run("df -h --output=used,avail / | tail -1")[1])
@@ -481,6 +488,9 @@ try:
         log_in("Hyprland session")
         shot("installed-hyprland")
         check("this is Hyprland", vm.run("pgrep -u asha -x Hyprland")[0] == 0)
+        # The processor draws everything here. Glass keeps QEMU so busy that it loses key presses.
+        vm.run("myos-tier potato", user=user)
+        time.sleep(4)
     everyday()
     # Setting up a machine that is reached over SSH must not lock its owner out.
     code, text = vm.run("pacman -S --noconfirm --needed openssh >/dev/null 2>&1; systemctl enable --now sshd; systemctl disable ufw; ufw disable; "

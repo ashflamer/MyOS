@@ -21,6 +21,18 @@ wifi_saved() {
         return
     done
 }
+wifi_connect() { # NAME PASSWORD
+    local out line pid asked=0
+    # The password goes to its input and not into an argument, which other programs could read.
+    exec {out}< <(LC_ALL=C exec nmcli --ask -w 45 device wifi connect "$1" <<<"$2" 2>&1)
+    pid=$!
+    while read -r line <&"$out"; do
+        # It offers a wrong password again and again until the time is up. Asking twice means wrong.
+        if [[ $line == *"required to access the wireless network"* ]] && (( ++asked == 2 )); then kill "$pid"; fi
+    done
+    exec {out}<&-
+    wait "$pid"
+}
 wifi_join() { # NAME SECURITY
     local saved id shown=${1//[\"\\]/} question password=
     saved=$(wifi_saved "$1")
@@ -36,8 +48,7 @@ wifi_join() { # NAME SECURITY
             saved=
         fi
         notify-send -t 5000 "Wi-Fi" "Connecting to $shown"
-        # On its input and not as an argument, which other programs could read.
-        if nmcli --ask -w 45 device wifi connect "$1" <<<"$password" >/dev/null 2>&1; then
+        if wifi_connect "$1" "$password"; then
             notify-send "Wi-Fi" "Connected to $shown"
             return
         fi
@@ -119,7 +130,7 @@ case ${1:-spotlight} in
     keys)
         if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
             # The ones in config/labwc/rc.xml, which has no descriptions.
-            choose "Shortcuts" -theme-str 'element-text { font: "JetBrainsMono Nerd Font 11"; } listview { lines: 14; }' >/dev/null <<'KEYS' || true
+            choose "Shortcuts" -theme-str 'element-text { font: "JetBrainsMono Nerd Font 11"; } listview { lines: 9; }' >/dev/null <<'KEYS' || true
 Super + Space               Spotlight search
 Super + A                   Launchpad
 Super + Return              Terminal
@@ -151,7 +162,7 @@ KEYS
               if held(8) then "Alt" else empty end, if held(1) then "Shift" else empty end,
               (.key | sub("mouse:272"; "left drag") | sub("mouse:273"; "right drag"))] | join(" + ")) as $keys |
             "\($keys)\(" " * ([28 - ($keys | length), 1] | max))\(.description)"' |
-            choose "Shortcuts" -theme-str 'element-text { font: "JetBrainsMono Nerd Font 11"; } listview { lines: 14; }' >/dev/null || true ;;
+            choose "Shortcuts" -theme-str 'element-text { font: "JetBrainsMono Nerd Font 11"; } listview { lines: 9; }' >/dev/null || true ;;
 
     power)
         pick=$(printf '%s\n' "󰌾  Lock" "󰒲  Sleep" "󰍃  Log out" "󰜉  Restart" "󰐥  Shut down" |

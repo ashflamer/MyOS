@@ -135,6 +135,7 @@ class VM:
             low = self.SHIFTED.get(ch, ch.lower())
             code = self.PLAIN.get(low, low)
             self.key(code if low == ch else f"shift+{code}", 0.02)
+            time.sleep(0.02)
 
     def link(self, up):
         """Plugs the network in or out."""
