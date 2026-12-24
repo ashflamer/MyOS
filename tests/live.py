@@ -17,7 +17,7 @@ failures = []
 # What bin/, config/ and shell/ start by name.
 PROGRAMS = """awww blueman-manager brightnessctl btop cliphist eglinfo ffmpeg firefox flock file-roller grim
 hypridle hyprlock hyprpicker hyprsunset imv jq kitty lspci mousepad mpv mpvpaper nm-connection-editor notify-send
-nwg-look pavucontrol playerctl qt6ct rofi satty slurp swaync-client thunar waybar wl-copy wl-paste wlopm wpctl""".split()
+nwg-look pavucontrol playerctl qt6ct rofi satty slurp swayidle swaync-client thunar waybar wl-copy wl-paste wlopm wpctl""".split()
 
 
 def check(name, ok, detail=""):
@@ -62,6 +62,92 @@ def clients():
         return []
 
 
+def look(name):
+    """The display as seen from outside the machine."""
+    subprocess.run(["import", "-window", "root", str(out / f"{name}.png")], check=False)
+    return out / f"{name}.png"
+
+
+def detail(picture):
+    """How much text and sharp edges the left of the display has. The lock screen has none there."""
+    return 1000 * float(subprocess.run(["convert", str(picture), "-crop", "330x900+0+0", "+repage", "(", "+clone", "-blur", "0x4", ")", "-compose", "difference",
+                                        "-composite", "-colorspace", "gray", "-format", "%[fx:standard_deviation]", "info:"], capture_output=True, text=True, check=True).stdout)
+
+
+# Takes the place of the last step of going to sleep: everything stops, as it would,
+# but the machine stays on so that its display can be looked at.
+SLEEP = """cat > /run/sleep.sh <<'SH'
+pkill -STOP -x 'Hyprland|labwc|hyprlock'
+pidof hyprlock > /run/asleep || echo unlocked > /run/asleep
+for i in $(seq 200); do [ -e /run/wake ] && break; sleep 0.1; done
+pkill -CONT -x 'Hyprland|labwc|hyprlock'
+SH
+d=/run/systemd/system/systemd-suspend.service.d; mkdir -p $d; rm -f /run/asleep /run/wake
+printf '[Service]\\nExecStart=\\nExecStart=/bin/sh /run/sleep.sh\\n' > $d/test.conf
+systemctl daemon-reload; systemctl suspend"""
+
+
+def sleep(session, turn):
+    """What is on the display when the computer falls asleep is the first thing to see when it wakes up."""
+    desktop = look(f"sleep-{session}-{turn}-before")
+    vm.run(SLEEP)
+    wait(f"{session}: going to sleep works ({turn})", "test -s /run/asleep", 20, as_user=False)
+    time.sleep(0.5)
+    asleep = look(f"sleep-{session}-{turn}")
+    vm.run("touch /run/wake")
+    time.sleep(3)
+    before, then = detail(desktop), detail(asleep)
+    print(f"     sharp detail on the display: {before:.2f}, asleep {then:.2f}")
+    check(f"{session}: nothing of the desktop is on display when the computer sleeps ({turn})",
+          vm.run("cat /run/asleep")[1].isdigit() and then < before / 10, f"detail {before:.2f} before, {then:.2f} asleep")
+    vm.type("secret")
+    vm.key("ret")
+    wait(f"{session}: the password unlocks it after waking up ({turn})", "! pidof hyprlock", 15)
+    time.sleep(1)
+
+
+def lock_screen(session):
+    """The lock screen covers the desktop, refuses a wrong password and survives a crash."""
+    vm.run("echo live:secret | chpasswd")
+    terminals = "pgrep -xc kitty"
+    before = user(terminals)[1]
+    vm.key("meta_l+l")
+    locked = wait(f"{session}: Super+L locks the screen", "grep -q onLockLocked $XDG_RUNTIME_DIR/myos-lock.log && pidof hyprlock", 15)
+    time.sleep(2)
+    look(f"lock-{session}")
+    if locked:
+        vm.key("meta_l+ret")
+        vm.key("meta_l+spc")
+        time.sleep(3)
+        check(f"{session}: shortcuts do nothing on the lock screen", user(terminals)[1] == before and user("pgrep -x rofi")[0] != 0)
+        for _ in range(12):  # what those shortcuts may have typed
+            vm.key("backspace")
+        vm.type("wrong")
+        vm.key("ret")
+        time.sleep(4)
+        check(f"{session}: a wrong password is refused", user("pidof hyprlock")[0] == 0)
+        old = user("pidof hyprlock")[1]
+        user("pkill -9 -x hyprlock")
+        time.sleep(0.5)
+        vm.key("meta_l+ret")
+        look(f"lock-{session}-crashed")
+        wait(f"{session}: a crashed lock screen comes back", f"p=$(pidof hyprlock) && [ $p != {old} ] && grep -c onLockLocked $XDG_RUNTIME_DIR/myos-lock.log | grep -qx 2", 15)
+        check(f"{session}: nothing opened while it was gone", user(terminals)[1] == before)
+        time.sleep(3)
+        for _ in range(12):
+            vm.key("backspace")
+        vm.type("secret")
+        vm.key("ret")
+        wait(f"{session}: the right password unlocks", "! pidof hyprlock", 15)
+        time.sleep(1)
+        user("setsid -f kitty >/dev/null 2>&1")  # the desktop works again
+        wait(f"{session}: the desktop is back", f"[ $({terminals}) -gt {before} ]", 15)
+        user("pkill -x kitty")
+        for turn in (1, 2, 3):
+            sleep(session, turn)
+    vm.run("passwd -d live")
+
+
 def report():
     for title, script in {
         "session.log": "tail -n 40 /home/live/.local/state/myos/session.log",
@@ -92,6 +178,12 @@ try:
     check("every program the desktop calls is installed", text == "", text)
     code, text = user("df --output=avail -m ~ | tail -1")
     check("the live system has room for files", int(text) > 1024, f"{text} MB")
+
+    lock_screen("light")
+    # Nobody on the same network may reach the live system, whose user has no password.
+    code, text = vm.run("ss -tulnpH | awk '$5 !~ /^(127\\.|\\[::1\\])/ && $5 !~ /%lo:/'")
+    print("     open to the network:", text or "nothing")
+    check("no remote login on the live system", "sshd" not in text and ":22 " not in text, text)
 
     # 2. Hyprland, with the effects on.
     vm.run("sed -i s/Session=.*/Session=myos-hyprland/ /etc/sddm.conf.d/live.conf; "
@@ -198,6 +290,8 @@ try:
     shot("control-centre")
     vm.key("meta_l+n")
     time.sleep(1)
+
+    lock_screen("hyprland")
 
     for tier in ("ultra", "lite", "potato"):
         user(f"myos-tier {tier}")

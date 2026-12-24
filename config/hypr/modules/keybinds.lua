@@ -22,7 +22,7 @@ bind(mod .. " + W",              run("myos-menu wallpaper"),  "Choose wallpaper"
 bind(mod .. " + G",              run("myos-menu tier"),       "Graphics quality")
 bind(mod .. " + slash",          run("myos-menu keys"),       "Show shortcuts")
 bind(mod .. " + Escape",         run("myos-menu power"),      "Power menu")
-bind(mod .. " + L",              run("loginctl lock-session"), "Lock screen")
+bind(mod .. " + L",              run("myos-lock"), "Lock screen")
 
 -- Windows
 bind(mod .. " + Q",         hl.dsp.window.close(),                            "Close window")

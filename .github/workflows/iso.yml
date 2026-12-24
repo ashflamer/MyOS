@@ -1,7 +1,7 @@
 name: ISO
 on:
   push:
-    paths-ignore: ["**.md", "docs/**"]
+    paths-ignore: ["**.md", "docs/**", tests/tools.sh, .github/workflows/tools.yml, .github/dependabot.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,8 +19,8 @@ jobs:
     timeout-minutes: 40
     outputs: { run: "${{ steps.which.outputs.run }}" }
     steps:
-      - uses: actions/checkout@v5
-        with: { fetch-depth: 0 }
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { fetch-depth: 0, persist-credentials: false }
       - id: which
         run: echo "run=${REUSE_RUN:-$GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
       - name: Build
@@ -30,7 +30,8 @@ jobs:
           docker run --rm --privileged -v "$PWD:/myos" -v /mnt:/var/tmp -w /myos archlinux:latest .github/build-in-container.sh > build.log 2>&1 ||
             { cat build.log; echo "::error::$(tail -25 build.log | cut -c1-180 | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
           tail -30 build.log
-      - uses: actions/upload-artifact@v5
+          (cd out && sha256sum myos-*.iso) | sed 's/^/SHA-256: /' | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: env.REUSE_RUN == ''
         with: { name: myos-iso, path: "out/*.iso", compression-level: 0, retention-days: 90, if-no-files-found: error }
 
@@ -46,8 +47,9 @@ jobs:
           - { name: Use the live desktop, script: live }
           - { name: Install and log in, script: install }
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
         with: { name: myos-iso, path: iso-image, run-id: "${{ needs.build.outputs.run }}", github-token: "${{ github.token }}" }
       - name: Prepare the virtual machine
         run: |
@@ -58,7 +60,8 @@ jobs:
         run: |
           mkdir -p shots
           set -o pipefail
-          xvfb-run -s "-screen 0 1440x900x24 +extension GLX" python3 tests/${{ matrix.script }}.py iso-image/myos-*.iso shots 2>&1 | tee shots/test.log
-      - uses: actions/upload-artifact@v5
+          xvfb-run -s "-screen 0 1440x900x24 +extension GLX" python3 tests/${{ matrix.script }}.py iso-image/myos-*.iso shots 2>&1 | tee shots/test.log ||
+            { echo "::error::$(grep -A3 ^FAIL shots/test.log | cut -c1-300 | head -40 | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with: { name: "screenshots-${{ matrix.script }}", path: "shots/*.png" }

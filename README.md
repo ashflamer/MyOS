@@ -20,14 +20,16 @@ light session that looks the same and skips the effects.
    [ISO workflow](../../actions/workflows/iso.yml) and take the `myos-iso`
    artifact (GitHub asks you to sign in for this), or
    [build it yourself](#build-it-yourself).
-2. Write it to a USB stick (this erases the stick):
+2. Compare its checksum with the *SHA-256* line in the summary of that run:
+   `sha256sum myos-*.iso`.
+3. Write it to a USB stick (this erases the stick):
    `sudo dd if=myos-*.iso of=/dev/sdX bs=4M status=progress oflag=sync`,
    or use Ventoy, Rufus or balenaEtcher.
-3. Turn off Secure Boot and start from the stick. You land on the live desktop.
+4. Turn off Secure Boot and start from the stick. You land on the live desktop.
    If the screen stays black, restart and pick **MyOS (safe graphics)**.
-4. Connect to the internet and click **Install MyOS** in the dock. Choose a disk
+5. Connect to the internet and click **Install MyOS** in the dock. Choose a disk
    and a user, then *Install*.
-5. Restart and log in. The session, shown at the bottom left, should say **MyOS**.
+6. Restart and log in. The session, shown at the bottom left, should say **MyOS**.
 
 ### On an existing Arch installation
 
@@ -42,8 +44,8 @@ The script goes through these steps in order:
 1. Enables the `multilib` repository (32-bit Wine and games need it).
 2. Installs the packages from [`packages/`](packages).
 3. Builds and installs `mpvpaper`, `myos-theme` and `myos-desktop` from [`pkg/`](pkg).
-4. Runs `myos-setup`: GPU drivers, services (SDDM, NetworkManager, Bluetooth), and
-   your settings. Existing settings move to `~/.config-before-myos-DATE`.
+4. Runs `myos-setup`: GPU drivers, services (SDDM, NetworkManager, Bluetooth), the
+   firewall, and your settings. Existing settings move to `~/.config-before-myos-DATE`.
 5. Runs `myos-tier auto` to match the effects to your GPU.
 
 Options: `--no-compat` skips Wine, Flatpak and gaming tools; `--security` adds the
@@ -75,7 +77,7 @@ do not need an AUR helper.
 | GTK, icon, cursor and Qt themes | `myos-theme` (*built here*: WhiteSur), `kvantum`, `qt6ct` | [`pkg/myos-theme`](pkg/myos-theme/PKGBUILD) |
 | Fonts | `inter-font`, `ttf-jetbrains-mono-nerd` | [`system/fonts.conf`](system/fonts.conf) |
 | Login screen | `sddm` | [`sddm/myos/`](sddm/myos) |
-| Lock screen, idle | `hyprlock`, `hypridle` | [`config/hypr/`](config/hypr) |
+| Lock screen, idle | `hyprlock`, `hypridle`, `swayidle` | [`config/hypr/`](config/hypr) |
 | Terminal, files, browser | `kitty`, `thunar`, `firefox` | [`config/kitty/`](config/kitty) |
 
 SF Pro is not included because Apple's licence does not allow it. Apps that ask for
@@ -125,6 +127,34 @@ guides on the web do not apply.
 | AppImages | Make the file executable and run it |
 | Games | Steam from Flathub or `pacman -S steam`; `gamemode` and `gamescope` are included |
 
+## Security
+
+What is set up for you:
+
+- **Firewall:** `ufw` refuses incoming connections. Open a port with
+  `sudo ufw allow PORT`, or turn it off with `sudo ufw disable`; updates keep your
+  choice. SSH stays open if it was already in use when MyOS was installed.
+- **Lock screen:** `Super+L`, after 6 minutes without input, and always before the
+  computer sleeps. If the lock screen crashes, the desktop stays covered and it
+  starts again.
+- **Software:** Arch packages are signed and `pacman` checks that. The three packages
+  marked *built here* are not signed; their downloads are checked against SHA-256
+  sums in this repository.
+
+What to know:
+
+- The disk is not encrypted unless you ask for it: choose *Disk encryption* under
+  *Disk configuration* in the installer. Without it, someone who takes the laptop can
+  read your files.
+- Secure Boot has to stay off.
+- Clipboard history is kept on disk in your home folder, unencrypted. Password
+  managers that mark what they copy (KeePassXC does) are left out. Clear it with
+  `cliphist wipe`.
+- `myos-parrot box`, Wine and distrobox are for compatibility. They do not isolate:
+  programs in them can read your files.
+- AppArmor and Firejail come with the security tools but do nothing until you set
+  them up.
+
 ## Weak or no GPU
 
 See [docs/performance.md](docs/performance.md) for what each tier turns off and
@@ -142,7 +172,8 @@ sudo iso/build.sh       # the ISO, into out/
 CI does the same on every push. It then boots the ISO in a virtual machine, uses the
 desktop with real key presses and mouse moves ([`tests/live.py`](tests/live.py)), and
 installs it onto an empty disk and logs in ([`tests/install.py`](tests/install.py)). It
-also runs `install.sh` on a plain Arch.
+also runs `install.sh` on a plain Arch, and starts every tool of `myos-parrot`
+([`tests/tools.sh`](tests/tools.sh)) when that list changes.
 
 ## Credits
 

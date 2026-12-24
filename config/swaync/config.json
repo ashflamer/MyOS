@@ -25,7 +25,7 @@
         { "label": "󰹑", "command": "myos-screenshot area" },
         { "label": "󰸉", "command": "myos-menu wallpaper" },
         { "label": "󰓅", "command": "myos-menu tier" },
-        { "label": "󰌾", "command": "loginctl lock-session" },
+        { "label": "󰌾", "command": "myos-lock" },
         { "label": "󰐥", "command": "myos-menu power" }
       ]
     },

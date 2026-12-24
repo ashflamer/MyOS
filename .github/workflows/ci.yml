@@ -10,7 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { persist-credentials: false }
       - name: Every listed package exists
         run: |
           printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
@@ -47,8 +48,8 @@ jobs:
     container: archlinux:latest
     steps:
       - run: pacman -Syu --noconfirm git sudo base-devel >/dev/null
-      - uses: actions/checkout@v5
-        with: { fetch-depth: 0 }
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { fetch-depth: 0, persist-credentials: false }
       - name: Install, change a setting, install again
         run: |
           useradd -m -G wheel asha
@@ -63,10 +64,16 @@ jobs:
         run: |
           set -x
           pacman -Q myos-desktop myos-theme mpvpaper wine
-          systemctl is-enabled sddm NetworkManager
+          systemctl is-enabled sddm NetworkManager ufw
+          grep -qx ENABLED=yes /etc/ufw/ufw.conf
           grep -qx 'Session=/usr/share/wayland-sessions/myos.desktop' /var/lib/sddm/state.conf
           grep -qx '# mine' /home/asha/.config-before-myos-*/kitty/kitty.conf
           grep -qx -e '-- mine' /home/asha/.config/hypr/user.lua
           [ -z "$(find /home/asha/.config ! -user asha)" ]
           su asha -c 'cd; XDG_RUNTIME_DIR=/tmp Hyprland --verify-config' | tail -3
           su asha -c 'myos-tier; myos-tier session'
+      - name: A link planted in a home folder does not make root write elsewhere
+        run: |
+          mkdir /root/planted && rm -rf /home/asha/.config && ln -s /root/planted /home/asha/.config
+          ! myos-setup --no-drivers asha
+          [ -z "$(ls -A /root/planted)" ]

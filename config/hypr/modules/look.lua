@@ -78,6 +78,8 @@ return function(tier)
             animate_manual_resizes   = tier.springs,
             focus_on_activate        = true,
             vrr                      = 2,
+            -- Lets myos-lock start a crashed lock screen again.
+            allow_session_lock_restore = true,
         },
 
         -- Often recommended for weak GPUs, but in 0.57.2 it can freeze the screen when

@@ -40,7 +40,9 @@ class Socket:
 class VM:
     WIDTH, HEIGHT = 1440, 900
 
-    def __init__(self, folder, *extra, memory="6G"):
+    def __init__(self, folder, *extra, memory="6G", forward=None):
+        """forward: {port on this machine: port in the guest}"""
+        ports = "".join(f",hostfwd=tcp:127.0.0.1:{host}-:{guest}" for host, guest in (forward or {}).items())
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
         for name in ("qmp", "qga"):
@@ -49,7 +51,7 @@ class VM:
             "qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "4", "-m", memory, "-machine", "q35",
             "-device", f"virtio-vga-gl,xres={self.WIDTH},yres={self.HEIGHT}", "-display", "gtk,gl=on,show-menubar=off,zoom-to-fit=on",
             "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "usb-kbd",
-            "-nic", "user,model=virtio-net-pci", "-audiodev", "none,id=a", "-device", "intel-hda", "-device", "hda-duplex,audiodev=a",
+            "-nic", f"user,model=virtio-net-pci{ports}", "-audiodev", "none,id=a", "-device", "intel-hda", "-device", "hda-duplex,audiodev=a",
             "-serial", f"file:{self.folder}/serial.log",
             "-qmp", f"unix:{self.folder}/qmp,server=on,wait=off", "-device", "virtio-serial",
             "-chardev", f"socket,path={self.folder}/qga,server=on,wait=off,id=qga",

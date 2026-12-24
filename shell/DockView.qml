@@ -206,6 +206,7 @@ Item {
                         id: label
                         anchors.centerIn: parent
                         text: slot.item.name ?? ""
+                        textFormat: Text.PlainText
                         color: "#f5f5f7"
                         font { family: "Inter"; pixelSize: 13; weight: Font.Medium }
                     }

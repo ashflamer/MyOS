@@ -173,6 +173,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.items[root.index]?.app ?? "No open windows"
+            textFormat: Text.PlainText
             color: "white"
             font { family: "Inter"; pixelSize: 24; weight: Font.DemiBold }
         }

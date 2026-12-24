@@ -57,7 +57,7 @@ case ${1:-spotlight} in
         pick=$(printf '%s\n' "󰌾  Lock" "󰒲  Sleep" "󰍃  Log out" "󰜉  Restart" "󰐥  Shut down" |
             choose "Power" -theme-str 'window { width: 320px; } listview { lines: 5; }') || exit 0
         case $pick in
-            *Lock) loginctl lock-session ;;
+            *Lock) myos-lock ;;
             *Sleep) systemctl suspend ;;
             *"Log out") loginctl terminate-session "${XDG_SESSION_ID:-}" ;;
             *Restart) systemctl reboot ;;

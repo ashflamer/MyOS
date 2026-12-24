@@ -5,6 +5,8 @@ waybar -c ~/.config/waybar/labwc.jsonc >/dev/null 2>&1 &
 qs -p /usr/share/myos/shell >/dev/null 2>&1 &
 swaync >/dev/null 2>&1 &
 hypridle >/dev/null 2>&1 &
+# hypridle cannot see when labwc is locked and would let the laptop sleep too early.
+swayidle -w before-sleep 'myos-lock --no-fade-in' >/dev/null 2>&1 &
 nm-applet >/dev/null 2>&1 &
 blueman-applet >/dev/null 2>&1 &
 wl-paste --type text --watch cliphist store &

@@ -7,6 +7,7 @@ xdg-desktop-portal-wlr
 xdg-desktop-portal-gtk
 hyprlock
 hypridle
+swayidle
 hyprsunset
 mate-polkit
 quickshell
