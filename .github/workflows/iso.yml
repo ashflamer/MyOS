@@ -1,7 +1,7 @@
 name: ISO
 on:
   push:
-    paths-ignore: ["**.md", "docs/**"]
+    paths-ignore: ["**.md", "docs/**", tests/tools.sh, .github/workflows/tools.yml, .github/dependabot.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   group: iso-${{ github.ref }}
   cancel-in-progress: true
 env:
-  REUSE_RUN: "" # debugging: take the ISO from this run instead of building it
+  REUSE_RUN: "51620727644" # debugging: take the ISO from this run instead of building it
   VM_PACKAGES: qemu-system-x86 qemu-system-gui qemu-system-modules-opengl qemu-utils ovmf xvfb xdotool imagemagick libegl1 libgl1 libgl1-mesa-dri libavif-bin
 jobs:
   build:

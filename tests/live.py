@@ -110,7 +110,6 @@ def lock_screen(session):
         vm.type("secret")
         vm.key("ret")
         wait(f"{session}: the password unlocks it after waking up", "! pidof hyprlock", 15)
-    print(user("tail -n 60 $XDG_RUNTIME_DIR/myos-lock.log")[1])  # TEMPORARY
     vm.run("passwd -d live")
 
 

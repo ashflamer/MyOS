@@ -45,7 +45,8 @@ jobs:
         run: |
           distrobox enter -T parrot -- sh -c '
             . /etc/os-release; echo "$PRETTY_NAME"; id -un
-            for p in nmap sqlmap msfconsole hydra john aircrack-ng; do command -v $p || echo "missing: $p"; done' > use.log 2>&1 || failed=1
+            sudo apt-get install -yqq hydra >/dev/null 2>&1 # one that the image does not have
+            for p in nmap sqlmap msfconsole john aircrack-ng hydra; do command -v $p || echo "missing: $p"; done' > use.log 2>&1 || failed=1
           tail -20 use.log
           if [ -n "$failed" ] || ! grep -qi parrot use.log || grep -q missing use.log; then
             echo "::error::$(tail -25 use.log | cut -c1-200 | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1

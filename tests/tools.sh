@@ -4,11 +4,11 @@ set -uo pipefail
 failed=()
 while read -r package command; do
     [[ -n $package ]] || continue
-    # shellcheck disable=SC2086
-    out=$(timeout 120 $command 2>&1 </dev/null)
+    # In a login shell, whose PATH is the one of the desktop (exiftool needs it).
+    out=$(timeout 120 bash -lc "$command" 2>&1 </dev/null)
     code=$?
-    # Many print their help with an exit code of 1 or 2, which is fine.
-    if (( code >= 124 )) || grep -qE 'error while loading shared|Traceback|cannot load such file|command not found' <<<"$out"; then
+    # Many print their help with an exit code of 1, 2 or 255, which is fine.
+    if (( code >= 124 && code != 255 )) || grep -qE 'error while loading shared|Traceback|cannot load such file|command not found' <<<"$out"; then
         failed+=("$package ($code): $(tail -4 <<<"$out" | cut -c1-200 | tr '\n' ' ')")
     else
         echo "ok   $package: $(grep -m1 '[0-9]' <<<"$out" | cut -c1-90)"

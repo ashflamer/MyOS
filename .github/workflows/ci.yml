@@ -77,8 +77,12 @@ jobs:
           mkdir /root/planted && rm -rf /home/asha/.config && ln -s /root/planted /home/asha/.config
           ! myos-setup --no-drivers asha
           [ -z "$(ls -A /root/planted)" ]
-      - name: Known vulnerabilities in the installed packages
+      - name: Known vulnerabilities (TEMPORARY)
         run: |
-          pacman -S --noconfirm arch-audit >/dev/null
-          arch-audit > audit.txt || echo "arch-audit exit $?" >> audit.txt
-          echo "::notice title=audit::$(wc -l < audit.txt) lines%0A$(cut -c1-160 audit.txt | head -40 | sed ':a;N;$!ba;s/\n/%0A/g')"
+          curl -s https://security.archlinux.org/issues/vulnerable.json > v.json
+          jq -r '.[] | "\(.packages|join(",")) \(.affected) \(.severity) \(.name)"' v.json | while read -r names affected severity avg; do
+            for p in ${names//,/ }; do
+              have=$(pacman -Q "$p" 2>/dev/null | cut -d' ' -f2) && [ -n "$have" ] && echo "$p affected=$affected installed=$have $severity $avg $(jq -r --arg a "$avg" '.[]|select(.name==$a)|.issues|join(" ")' v.json)" || true
+            done
+          done | sort -u > audit.txt
+          echo "::notice title=audit::$(wc -l < audit.txt)%0A$(cut -c1-200 audit.txt | sed ':a;N;$!ba;s/\n/%0A/g')"

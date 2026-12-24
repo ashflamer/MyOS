@@ -115,8 +115,11 @@ try:
     check("no failed services", text == "", text)
 
     # Security: nothing of the live system is left, and the network stays out.
+    code, text = vm.run(f"grep -cF '{hashed}' /etc/shadow")
+    check("the search for saved passwords can find one", text == "2", text)  # root and asha
     code, text = vm.run("getent passwd live; ls /etc/sddm.conf.d 2>/dev/null; grep -rsn 'NOPASSWD\\|!authenticate' /etc/sudoers /etc/sudoers.d | grep -v ':[0-9]*:[[:space:]]*#'; "
-                        "awk -F: '$2 == \"\" {print \"no password: \" $1}' /etc/shadow; grep -rlsE 'enc_password|[$](6|y)[$]' /var/log; ls /etc/ssh/ssh_host_* 2>/dev/null")
+                        "awk -F: '$2 == \"\" {print \"no password: \" $1}' /etc/shadow; ls /etc/ssh/ssh_host_* 2>/dev/null; "
+                        f"grep -rlsF '{hashed}' /etc /var /home /root /usr/share | grep -v '^/etc/shadow-*$'; journalctl --no-pager -o cat | grep -cF '{hashed}' | grep -vx 0")
     check("no live user, automatic login, passwordless account or saved password", text == "", text)
     code, text = vm.run("runuser -l asha -c 'sudo -n true'")
     check("sudo asks for the password", code != 0, text)
