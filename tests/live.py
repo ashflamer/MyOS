@@ -16,7 +16,7 @@ vm = VM(out / "vm", "-cdrom", iso, "-boot", "d")
 failures = []
 # What bin/, config/ and shell/ start by name.
 PROGRAMS = """awww blueman-manager brightnessctl btop cliphist eglinfo ffmpeg firefox flock file-roller grim
-hypridle hyprlock hyprpicker hyprsunset imv jq kitty lspci mousepad mpv mpvpaper nm-connection-editor notify-send
+hypridle hyprlock hyprpicker hyprsunset imv jq kitty lspci mousepad mpv mpvpaper nm-connection-editor nmcli notify-send
 nwg-look pavucontrol playerctl qt6ct rofi satty slurp swayidle swaync-client thunar waybar wl-copy wl-paste wlopm wpctl""".split()
 
 
@@ -146,6 +146,12 @@ def lock_screen(session):
         for turn in (1, 2, 3):
             sleep(session, turn)
     vm.run("passwd -d live")
+    vm.key("meta_l+l")
+    wait(f"{session}: it locks without a password too", "grep -q onLockLocked $XDG_RUNTIME_DIR/myos-lock.log && pidof hyprlock", 15)
+    time.sleep(2)
+    vm.key("ret")
+    wait(f"{session}: Enter alone opens the live system again", "! pidof hyprlock", 15)
+    time.sleep(1)
 
 
 def report():

@@ -58,7 +58,8 @@
     "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"],
     "tooltip-format": "{ifname}  {ipaddr}\n↓ {bandwidthDownBytes}  ↑ {bandwidthUpBytes}",
     "tooltip-format-wifi": "{essid}  {signalStrength}%\n↓ {bandwidthDownBytes}  ↑ {bandwidthUpBytes}",
-    "on-click": "nm-connection-editor"
+    "on-click": "myos-menu wifi",
+    "on-click-right": "nm-connection-editor"
   },
   "bluetooth": {
     "format": "󰂯",

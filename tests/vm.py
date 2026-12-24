@@ -51,7 +51,7 @@ class VM:
             "qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-smp", "4", "-m", memory, "-machine", "q35",
             "-device", f"virtio-vga-gl,xres={self.WIDTH},yres={self.HEIGHT}", "-display", "gtk,gl=on,show-menubar=off,zoom-to-fit=on",
             "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "usb-kbd",
-            "-nic", f"user,model=virtio-net-pci{ports}", "-audiodev", "none,id=a", "-device", "intel-hda", "-device", "hda-duplex,audiodev=a",
+            "-nic", f"user,id=net,model=virtio-net-pci{ports}", "-audiodev", "none,id=a", "-device", "intel-hda", "-device", "hda-duplex,audiodev=a",
             "-serial", f"file:{self.folder}/serial.log",
             "-qmp", f"unix:{self.folder}/qmp,server=on,wait=off", "-device", "virtio-serial",
             "-chardev", f"socket,path={self.folder}/qga,server=on,wait=off,id=qga",
@@ -126,9 +126,35 @@ class VM:
     def release(self, *keys):
         self._keys(keys, False)
 
+    PLAIN = dict(zip(" .-/,;'=[]\\`", "spc dot minus slash comma semicolon apostrophe equal bracket_left bracket_right backslash grave_accent".split()))
+    SHIFTED = dict(zip('!@#$%^&*()_+{}|:"<>?~', "1234567890-=[]\\;',./`"))
+
     def type(self, text):
+        """Presses the keys of a US keyboard."""
         for ch in text:
-            self.key({" ": "spc", ".": "dot", "-": "minus", "/": "slash"}.get(ch, ch), 0.02)
+            low = self.SHIFTED.get(ch, ch.lower())
+            code = self.PLAIN.get(low, low)
+            self.key(code if low == ch else f"shift+{code}", 0.02)
+
+    def link(self, up):
+        """Plugs the network in or out."""
+        self.qmp.ask("set_link", name="net", up=up)
+
+    def plug_in_stick(self, folder):
+        """Plugs in a USB stick that holds the files of a folder on this machine."""
+        self.qmp.ask("blockdev-add", driver="vvfat", dir=str(Path(folder).resolve()), **{"node-name": "stick", "read-only": True})
+        self.qmp.ask("device_add", driver="usb-storage", drive="stick", id="usbstick", removable=True)
+
+    def wait_until_off(self, timeout=120):
+        """Waits for the machine to stop. Returns "guest-reset" for a restart, "guest-shutdown" for a shutdown."""
+        self.qmp.sock.settimeout(timeout)
+        reason = None
+        while line := self.qmp.file.readline():
+            event = json.loads(line)
+            if event.get("event") == "SHUTDOWN":
+                reason = event["data"]["reason"]
+        self.process.wait(20)
+        return reason
 
     def mouse(self, x, y):
         """Moves to a position given as fractions of the screen."""

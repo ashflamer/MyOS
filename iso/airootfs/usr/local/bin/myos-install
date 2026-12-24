@@ -1,22 +1,167 @@
 #!/usr/bin/env bash
-# Installs MyOS with archinstall, pre-filled with the MyOS packages and setup.
-set -euo pipefail
-cat <<'TEXT'
-MyOS installer
+# Asks a few questions, then erases a disk and installs MyOS on it with archinstall.
+#   myos-install           the questions
+#   myos-install --menus   archinstall's own menus: other disk layouts, disk encryption, languages
+set -uo pipefail
+umask 077
+defaults=/usr/share/myos/install.json
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+bold=$'\e[1m' plain=$'\e[0m'
+say() { printf '%s\n' "$@"; }
+finish() { read -rp "Press Enter to close. "; exit "$1"; }
 
-The next screen is archinstall. MyOS has filled in most of it. You still choose:
-  - Disk configuration   which disk or partitions to use
-  - Authentication       your user name and password (make the user a sudoer)
-  - Locales, Timezone    if the defaults are not yours
-Then pick "Install". It downloads about 3 GB, so stay connected.
+# Laptops with an old battery start with a wrong clock, and then no secure website works.
+set_clock() {
+    [[ $(timedatectl show -p NTPSynchronized --value) != yes ]] || return 0
+    local now
+    now=$(curl -sI --max-time 8 http://ping.archlinux.org/nm-check.txt | tr -d '\r' | sed -n 's/^[Dd]ate: //p')
+    [[ -z $now ]] || sudo date -s "$now" >/dev/null
+}
+online() { set_clock; curl -sfo /dev/null --max-time 10 https://archlinux.org || curl -sfo /dev/null --max-time 10 https://geo.mirror.pkgbuild.com; }
 
-TEXT
-if ! curl -sfo /dev/null --max-time 8 https://archlinux.org; then
-    echo "There is no internet connection. Join a network first (icon in the top bar)."
-    read -rp "Press Enter to close. "
+# Not asleep, locked or dimmed while it works, even with nobody touching the computer.
+run_archinstall() {
+    sudo systemd-inhibit --what=idle:sleep:handle-lid-switch --who="MyOS installer" --why="Installing MyOS" \
+        archinstall --skip-wifi-check --skip-ntp "$@"
+}
+
+# pick QUESTION LINE... : sets $picked to the number of the chosen line, from 0.
+pick() {
+    local question=$1 i; shift
+    if (( $# == 1 )); then picked=0; return; fi
+    for (( i = 1; i <= $#; i++ )); do printf '  %2d  %s\n' "$i" "${!i}"; done
+    while read -rp "$question [1-$#]: " picked; do
+        if [[ $picked =~ ^[0-9]{1,3}$ ]] && (( 10#$picked >= 1 && 10#$picked <= $# )); then picked=$(( 10#$picked - 1 )); return; fi
+    done
     exit 1
+}
+
+clear
+say "${bold}Install MyOS${plain}" "" \
+    "This erases a disk of this computer and puts MyOS on it. Any other system and all" \
+    "files on that disk are lost, so copy what you want to keep to another disk first." \
+    "It downloads about 3 GB. Nothing happens before you type \"yes\" at the end." ""
+until online; do
+    say "This computer is not online. Click the Wi-Fi icon in the top bar and join your" \
+        "network, then come back to this window."
+    read -rp "Press Enter to try again. " || exit 1
+    echo
+done
+if [[ ${1:-} == --menus ]]; then
+    read -rp "Press Enter to open the menus of archinstall. "
+    run_archinstall --config "$defaults" || say "The installation did not finish. The log is /var/log/archinstall/install.log"
+    finish 0
 fi
-read -rp "Press Enter to start. "
-sudo archinstall --config /usr/share/myos/install.json --skip-wifi-check "$@" ||
-    echo "The installation did not finish. The log is /var/log/archinstall/install.log"
-read -rp "Press Enter to close. "
+if myos-on-battery; then say "${bold}Plug in the charger${plain} before you go on: this can take an hour." ""; fi
+
+# --- Disk. The one this system was started from is left out.
+medium=$(lsblk -snro NAME "$(findmnt -no SOURCE /run/archiso/bootmnt)" 2>/dev/null)
+mapfile -t found < <(lsblk -Jbo NAME,PATH,TYPE,SIZE,MODEL,TRAN,RO,FSTYPE | jq -r --arg medium "$medium" '
+    .blockdevices[] | .name as $name
+    | select(.type == "disk" and (.ro | not) and .size >= 25e9 and ($name | startswith("zram") | not))
+    | select(any($medium | split("\n")[]; . == $name) | not)
+    | "\(.path)\t\((.model // "Disk") | gsub("\\s+"; " ")), \(.size / 1e9 | round) GB\(if .tran == "usb" then " (USB)" else "" end), \(if any(.. | .fstype? // empty; true) then "has files on it" else "empty" end)"')
+if (( ! ${#found[@]} )); then
+    say "There is no disk of 25 GB or more to install to. If this computer has one, set its" \
+        "storage mode to AHCI (not RAID or RST) in the firmware settings and start again."
+    finish 1
+fi
+(( ${#found[@]} == 1 )) || say "${bold}Which disk?${plain} It will be erased."
+pick "Disk" "${found[@]#*$'\t'}"
+disk=${found[picked]%%$'\t'*} disk_name=${found[picked]#*$'\t'}
+say "" "${bold}Disk:${plain} $disk_name" ""
+
+# --- User
+while :; do
+    read -rp "${bold}Your user name${plain}, small letters without spaces: " user || exit 1
+    user=${user,,}
+    if [[ ! $user =~ ^[a-z][a-z0-9_-]{0,30}$ ]]; then say "Use only letters and digits, and start with a letter."
+    elif getent passwd "$user" >/dev/null || getent group "$user" >/dev/null; then say "The system already uses that name. Take another one."
+    else break; fi
+done
+while :; do
+    read -rsp "${bold}Your password${plain} (nothing shows while you type): " password || exit 1; echo
+    read -rsp "The same password again: " again || exit 1; echo
+    if [[ -z $password ]]; then say "It cannot be empty."
+    elif [[ $password != "$again" ]]; then say "Those were not the same. Once more:"
+    else break; fi
+done
+hash=$(openssl passwd -6 -stdin <<<"$password") || finish 1
+
+# --- Time zone, from the country
+tables=/usr/share/zoneinfo
+while :; do
+    read -rp "${bold}Your country${plain}, for the clock: " country || exit 1
+    # The exact name or two-letter code first, otherwise every name that contains it.
+    mapfile -t countries < <(awk -F'\t' -v want="${country,,}" '!/^#/ && (tolower($1) == want || tolower($2) == want)' "$tables/iso3166.tab")
+    (( ${#countries[@]} )) || mapfile -t countries < <(awk -F'\t' -v want="${country,,}" 'want != "" && !/^#/ && index(tolower($2), want)' "$tables/iso3166.tab")
+    (( ${#countries[@]} )) && break
+    say "No country is called that here. Use its English name, such as India."
+done
+pick "Country" "${countries[@]#*$'\t'}"
+code=${countries[picked]%%$'\t'*}
+mapfile -t zones < <(awk -F'\t' -v code="$code" '$1 == code {print $3}' "$tables/zone.tab")
+(( ${#zones[@]} )) || zones=(UTC)
+pick "Nearest place" "${zones[@]}"
+zone=${zones[picked]}
+
+say "" "${bold}Ready to install${plain}" "" \
+    "  Disk   $disk_name" "         ${bold}everything on it will be erased${plain}" \
+    "  User   $user" "  Clock  $zone" ""
+read -rp "Type  ${bold}yes${plain}  to erase the disk and install MyOS: " answer
+if [[ ${answer,,} != yes ]]; then say "" "Nothing was changed."; finish 0; fi
+
+# --- The answers as archinstall reads them: one FAT boot partition and the rest for MyOS,
+# as in its own suggestion for a whole disk. An old-style BIOS cannot use more than 2 TiB.
+mib=$(( $(lsblk -bdnro SIZE "$disk") / 1048576 - 1 )) flags='["boot", "esp"]'
+if [[ ! -d /sys/firmware/efi ]]; then
+    flags='["boot"]'
+    (( mib < 2097151 )) || mib=2097151
+fi
+jq --arg disk "$disk" --arg zone "$zone" --argjson mib "$mib" --argjson flags "$flags" --argjson sector "$(lsblk -dnro LOG-SEC "$disk")" '
+    def size($n): {value: $n, unit: "MiB", sector_size: {value: $sector, unit: "B"}};
+    def part($id; $start; $length; $fs; $at; $flags): {obj_id: $id, status: "create", type: "primary", start: size($start),
+        size: size($length), fs_type: $fs, mountpoint: $at, mount_options: [], flags: $flags, btrfs: [], dev_path: null};
+    . + {timezone: $zone, disk_config: {config_type: "default_layout", device_modifications: [{device: $disk, wipe: true, partitions: [
+        part("2c3fa2d5-2c79-4fab-86ec-22d0ea1543c0"; 1; 1024; "fat32"; "/boot"; $flags),
+        part("3e7018a0-363b-4d05-ab83-8e82d13db208"; 1025; $mib - 1025; "ext4"; "/"; [])]}]}}' "$defaults" > "$work/config.json" || finish 1
+jq -n --arg user "$user" --arg hash "$hash" '{users: [{username: $user, enc_password: $hash, sudo: true}]}' > "$work/creds.json" || finish 1
+
+# The old system may be open in the file manager, be used as swap, or sit in volumes
+# (LVM, encryption) that were switched on at start. Nothing can be erased until they let go.
+clear_disk() {
+    local name type
+    sudo umount -qR /mnt
+    while read -r name type; do
+        sudo swapoff "$name" 2>/dev/null
+        sudo umount -qA "$name"
+        case $type in
+            lvm) sudo lvchange -qan "$name" ;;
+            crypt) sudo cryptsetup close "$name" ;;
+            *) sudo wipefs -qaf "$name" ;;
+        esac
+    done < <(lsblk -nrpo NAME,TYPE "$disk" | tac)
+    sudo partprobe "$disk" 2>/dev/null
+    sudo udevadm settle
+}
+
+while :; do
+    say "" "Installing. This takes between ten minutes and an hour; most of it is the download." ""
+    clear_disk
+    # The last thing archinstall writes is the list of disks to mount.
+    run_archinstall --config "$work/config.json" --creds "$work/creds.json" --silent &&
+        sudo grep -q '\s/\s' /mnt/etc/fstab && break
+    say "" "${bold}The installation did not finish.${plain} The last messages were:"
+    sudo tail -n 6 /var/log/archinstall/install.log
+    read -rp "Try again? [Y/n] " answer || exit 1
+    [[ ${answer,,} != n* ]] || finish 1
+    until online; do read -rp "Not online. Join a network, then press Enter. " || exit 1; done
+done
+sudo umount -qR /mnt
+sync
+say "" "${bold}MyOS is installed.${plain}" "" \
+    "Press Enter to restart, and pull out the USB stick when the screen goes dark." \
+    "Then log in as $user."
+read -r
+systemctl reboot

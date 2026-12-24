@@ -30,3 +30,6 @@ ttf-jetbrains-mono-nerd
 noto-fonts
 noto-fonts-emoji
 fastfetch
+linux-firmware-marvell
+sof-firmware
+wireless-regdb

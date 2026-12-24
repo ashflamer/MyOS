@@ -1,5 +1,6 @@
 # Run (almost) anything: Windows apps, .deb-only tools, Flatpaks, AppImages, games.
 flatpak
+gnome-software
 wine
 wine-mono
 wine-gecko
