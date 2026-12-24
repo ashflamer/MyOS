@@ -66,15 +66,3 @@ jobs:
       - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         if: always()
         with: { name: "screenshots-${{ matrix.id }}", path: "shots/*.png" }
-      # TEMPORARY: hand the pictures and logs to the author through annotations.
-      - name: Pack
-        if: always()
-        run: |
-          sudo apt-get install -yqq libavif-bin >/dev/null; cd shots
-          for f in *.png; do f=${f%.png}; case $f in sleep-*|lock-*) continue;; esac; [ -s $f.png ] && convert $f.png -resize 720x /tmp/a.png && avifenc -s 4 --min 38 --max 54 /tmp/a.png $f.avif >/dev/null || true; done
-          tar cJf /tmp/p.tar.xz test.log $(ls -S -r *.avif 2>/dev/null) && base64 -w0 /tmp/p.tar.xz | split -b 4000 -d -a 3 - /tmp/piece. ; ls -la . /tmp/piece.* | tail -90
-      - { if: always(), run: "for i in 000 001 002 003 004 005 006 007 008 009; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
-      - { if: always(), run: "for i in 010 011 012 013 014 015 016 017 018 019; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
-      - { if: always(), run: "for i in 020 021 022 023 024 025 026 027 028 029; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
-      - { if: always(), run: "for i in 030 031 032 033 034 035 036 037 038 039; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }
-      - { if: always(), run: "for i in 040 041 042 043 044 045 046 047 048 049; do [ -f /tmp/piece.$i ] && echo \"::notice title=P$i::$(cat /tmp/piece.$i)\" || true; done" }

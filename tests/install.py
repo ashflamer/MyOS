@@ -191,7 +191,6 @@ try:
     vm.link(False)
     time.sleep(12)
     join_wifi(live, "live system")
-    vm.run("nmcli connection delete 'Home Wi-Fi'; pkill -f [a]p.conf; modprobe -r mac80211_hwsim")  # it leads nowhere
 
     click_dock(1)
     time.sleep(5)
@@ -199,6 +198,7 @@ try:
         vm.run("setsid -f kitty myos-install >/dev/null 2>&1", user=live)
     expect("it says when the computer is offline", "not online", live, 60)
     shot("install-1-offline")
+    vm.run("nmcli connection delete 'Home Wi-Fi'; pkill -f [a]p.conf; modprobe -r mac80211_hwsim")  # it leads nowhere
     vm.link(True)
     vm.run("for i in $(seq 40); do curl -sfo /dev/null https://archlinux.org && break; sleep 1; done")
     vm.key("ret")
@@ -344,8 +344,8 @@ def everyday():
 
     # Files, opened with Enter in the file manager
     vm.run("""mkdir -p ~/Test && cd ~/Test && echo 'Dear Asha' > letter.txt
-        ffmpeg -loglevel error -y -f lavfi -i testsrc2=s=640x360:d=20 -f lavfi -i sine=d=20 -pix_fmt yuv420p film.mp4
-        ffmpeg -loglevel error -y -i film.mp4 -frames:v 1 photo.jpg; ffmpeg -loglevel error -y -i film.mp4 -t 5 song.mp3
+        ffmpeg -loglevel error -y -f lavfi -i testsrc2=s=640x360:d=40 -f lavfi -i sine=d=40 -pix_fmt yuv420p film.mp4
+        ffmpeg -loglevel error -y -i film.mp4 -frames:v 1 photo.jpg; ffmpeg -loglevel error -y -i film.mp4 song.mp3
         python3 -c 'import zipfile; zipfile.ZipFile("parcel.zip", "w").write("letter.txt")'
         python3 - <<'PDF'
 objects = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Kids[3 0 R]/Count 1>>", b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]>>"]
@@ -369,8 +369,15 @@ PDF""", user=user)
             note(text.splitlines()[0][:120])
             time.sleep(3)
             shot(f"use-open-{name.split('.')[1]}")
+            if name in ("film.mp4", "song.mp3"):
+                playing = 'any(.[].info; .props?["media.class"]? == "Stream/Output/Audio" and .state == "running")'
+                code, text = vm.run(f"pw-dump | jq -e '{playing}' || wpctl status", user=user)
+                check(f"{name} can be heard", code == 0 and text == "true", text)
         vm.run(f"pkill -u {user} -f 'Test/{name}|^/usr/bin/loupe'; pkill -u {user} -x -i thunar")
         time.sleep(2)
+
+    code, text = vm.run("gsettings get org.gnome.nm-applet disable-disconnected-notifications", user=user)
+    check("the network applet keeps quiet", text == "true", text)
 
     # Sound
     code, text = vm.run("wpctl inspect @DEFAULT_AUDIO_SINK@ | grep node.name", user=user)
@@ -381,7 +388,7 @@ PDF""", user=user)
     vm.key("volumedown")
     time.sleep(1)
     check("the volume keys work", volume() != before and "Volume" in before, f"{before} -> {volume()}")
-    code, text = vm.run("ffmpeg -loglevel error -y -i ~/Test/song.mp3 /tmp/song.wav && timeout 20 pw-play /tmp/song.wav", user=user)
+    code, text = vm.run("ffmpeg -loglevel error -y -i ~/Test/song.mp3 -t 5 /tmp/song.wav && timeout 20 pw-play /tmp/song.wav", user=user)
     check("sound plays", code == 0, text)
 
     vm.key("shift+print")

@@ -119,6 +119,10 @@ guides on the web do not apply.
 
 - **Hyprland:** put your changes in `~/.config/hypr/user.lua`. It loads last and
   survives updates.
+- **Keyboard layout:** it starts as US English. For another one, set `kb_layout` in
+  `user.lua` (it holds an example), or `XKB_DEFAULT_LAYOUT=de` in
+  `~/.config/labwc/environment` for the light session. For the login screen, run
+  `sudo localectl set-x11-keymap de`.
 - **Dock and clock:** edit `~/.config/myos/shell.json`; it applies when you save.
   Right-click a dock icon to pin or unpin it. Set `"autohide": false` to keep the
   dock visible.
