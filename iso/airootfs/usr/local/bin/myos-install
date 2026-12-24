@@ -160,7 +160,7 @@ while :; do
     [[ ${answer,,} != n* ]] || finish 1
     until online; do read -rp "Not online. Join a network, then press Enter. " || exit 1; done
 done
-sudo umount -qR /mnt
+sudo umount -qR /mnt 2>/dev/null
 sync
 say "" "${bold}MyOS is installed.${plain}" "" \
     "Press Enter to restart, and pull out the USB stick when the screen goes dark." \

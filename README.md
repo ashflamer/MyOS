@@ -35,8 +35,8 @@ light session that looks the same and skips the effects.
 7. Restart, pull out the stick and log in. The session, shown at the bottom left,
    should say **MyOS**.
 
-For another disk layout, disk encryption or another language, open a
-terminal and run `myos-install --menus` instead. It opens the menus of archinstall.
+For another disk layout, disk encryption or another language, open a terminal and run
+`myos-install --menus` instead. It opens the menus of archinstall.
 
 ### On an existing Arch installation
 
@@ -86,7 +86,8 @@ do not need an AUR helper.
 | Fonts | `inter-font`, `ttf-jetbrains-mono-nerd` | [`system/fonts.conf`](system/fonts.conf) |
 | Login screen | `sddm` | [`sddm/myos/`](sddm/myos) |
 | Lock screen, idle | `hyprlock`, `hypridle`, `swayidle` | [`config/hypr/`](config/hypr) |
-| Terminal, files, browser | `kitty`, `thunar`, `firefox` | [`config/kitty/`](config/kitty) |
+| Terminal, files, browser, photos | `kitty`, `thunar`, `firefox`, `loupe` | [`config/kitty/`](config/kitty), [`system/mimeapps.list`](system/mimeapps.list) |
+| App store | `gnome-software` with Flathub | |
 
 SF Pro is not included because Apple's licence does not allow it. Apps that ask for
 it get Inter, which is very close.

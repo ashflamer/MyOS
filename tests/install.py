@@ -191,6 +191,7 @@ try:
     vm.link(False)
     time.sleep(12)
     join_wifi(live, "live system")
+    vm.run("nmcli connection delete 'Home Wi-Fi'; pkill -f [a]p.conf; modprobe -r mac80211_hwsim")  # it leads nowhere
 
     click_dock(1)
     time.sleep(5)
@@ -310,6 +311,12 @@ def security():
 
 def everyday():
     """What people do with a computer, with the mouse and the keyboard."""
+    if not uefi:
+        vm.click(0.2, 0.4, "right")
+        time.sleep(1)
+        shot("use-desktop-menu")
+        vm.key("esc")
+
     # Every icon of the dock
     readable_terminals(user)
     for position, name in enumerate(("gnome-software", "thunar", "firefox", "kitty", "mousepad", "btop"), 1):
