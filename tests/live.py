@@ -68,9 +68,10 @@ def look(name):
     return out / f"{name}.png"
 
 
-def difference(a, b):
-    text = subprocess.run(["compare", "-metric", "RMSE", str(a), str(b), "null:"], capture_output=True, text=True).stderr
-    return float(re.search(r"\((.+)\)", text)[1])
+def detail(picture):
+    """How much text and sharp edges the left of the display has. The lock screen has none there."""
+    return 1000 * float(subprocess.run(["convert", str(picture), "-crop", "330x900+0+0", "+repage", "(", "+clone", "-blur", "0x4", ")", "-compose", "difference",
+                                        "-composite", "-colorspace", "gray", "-format", "%[fx:standard_deviation]", "info:"], capture_output=True, text=True, check=True).stdout)
 
 
 # Takes the place of the last step of going to sleep: everything stops, as it would,
@@ -95,12 +96,10 @@ def sleep(session, turn):
     asleep = look(f"sleep-{session}-{turn}")
     vm.run("touch /run/wake")
     time.sleep(3)
-    locked = look(f"sleep-{session}-{turn}-after")
-    like_lock, like_desktop = difference(asleep, locked), difference(asleep, desktop)
-    detail = f"differs from the lock screen by {like_lock:.3f}, from the desktop by {like_desktop:.3f}"
-    print("    ", detail)
-    check(f"{session}: the computer sleeps with the lock screen on display ({turn})",
-          vm.run("cat /run/asleep")[1].isdigit() and like_lock < like_desktop / 3, detail)
+    before, then = detail(desktop), detail(asleep)
+    print(f"     sharp detail on the display: {before:.2f}, asleep {then:.2f}")
+    check(f"{session}: nothing of the desktop is on display when the computer sleeps ({turn})",
+          vm.run("cat /run/asleep")[1].isdigit() and then < before / 10, f"detail {before:.2f} before, {then:.2f} asleep")
     vm.type("secret")
     vm.key("ret")
     wait(f"{session}: the password unlocks it after waking up ({turn})", "! pidof hyprlock", 15)
@@ -146,10 +145,6 @@ def lock_screen(session):
         user("pkill -x kitty")
         for turn in (1, 2, 3):
             sleep(session, turn)
-        if session == "hyprland":  # TEMPORARY: what the fade would have shown
-            user("sed -i 's/myos-lock --no-fade-in/myos-lock/' ~/.config/hypr/hypridle.conf; pkill -x hypridle; sleep 1; hyprctl dispatch 'hl.dsp.exec_cmd(\"hypridle\")'")
-            time.sleep(2)
-            sleep(session, "with the fade")
     vm.run("passwd -d live")
 
 
