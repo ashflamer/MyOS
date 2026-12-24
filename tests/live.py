@@ -100,16 +100,22 @@ def lock_screen(session):
         wait(f"{session}: the desktop is back", f"[ $({terminals}) -gt {before} ]", 15)
         user("pkill -x kitty")
         # Go to sleep, except that the last step notes what is on the screen instead.
-        vm.run("d=/run/systemd/system/systemd-suspend.service.d; mkdir -p $d; rm -f /run/asleep /run/user/1000/myos-lock.log; "
+        vm.run("d=/run/systemd/system/systemd-suspend.service.d; mkdir -p $d; "
                "printf '[Service]\\nExecStart=\\nExecStart=/bin/sh -c \"{ grep -c onLockLocked /run/user/1000/myos-lock.log; pidof hyprlock; } > /run/asleep 2>&1\"\\n' > $d/test.conf; "
-               "systemctl daemon-reload; systemctl suspend")
-        wait(f"{session}: going to sleep works", "test -s /run/asleep", 20, as_user=False)
-        text = vm.run("cat /run/asleep")[1]
-        check(f"{session}: the screen is locked before the computer sleeps", re.fullmatch(r"1\n\d+", text), text)
-        time.sleep(3)
-        vm.type("secret")
-        vm.key("ret")
-        wait(f"{session}: the password unlocks it after waking up", "! pidof hyprlock", 15)
+               "systemctl daemon-reload")
+        for turn in (1, 2, 3):
+            print("     waiting for the lock:", vm.run("systemd-inhibit --list --no-legend | grep -w sleep | cut -c1-20 | xargs")[1])
+            vm.run("rm -f /run/asleep /run/user/1000/myos-lock.log; touch /run/asked; systemctl suspend")
+            wait(f"{session}: going to sleep works ({turn})", "test -s /run/asleep", 30, as_user=False)
+            text = vm.run("cat /run/asleep; echo $(stat -c %.2Y /run/asked /run/asleep)")[1]
+            print("     asked, asleep:", text.splitlines()[-1])
+            check(f"{session}: the screen is locked before the computer sleeps ({turn})", re.match(r"1\n\d+\n", text), text)
+            time.sleep(3)
+            vm.type("secret")
+            vm.key("ret")
+            if not wait(f"{session}: the password unlocks it after waking up ({turn})", "! pidof hyprlock", 15):
+                break
+            time.sleep(1)
     vm.run("passwd -d live")
 
 

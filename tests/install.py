@@ -115,11 +115,13 @@ try:
     check("no failed services", text == "", text)
 
     # Security: nothing of the live system is left, and the network stays out.
-    code, text = vm.run(f"grep -cF '{hashed}' /etc/shadow")
+    # The guest agent logs its commands, so the password hash itself stays out of them.
+    find = "h=$(getent shadow asha | cut -d: -f2); "
+    code, text = vm.run(find + 'grep -cF "$h" /etc/shadow')
     check("the search for saved passwords can find one", text == "2", text)  # root and asha
-    code, text = vm.run("getent passwd live; ls /etc/sddm.conf.d 2>/dev/null; grep -rsn 'NOPASSWD\\|!authenticate' /etc/sudoers /etc/sudoers.d | grep -v ':[0-9]*:[[:space:]]*#'; "
+    code, text = vm.run(find + "getent passwd live; ls /etc/sddm.conf.d 2>/dev/null; grep -rsn 'NOPASSWD\\|!authenticate' /etc/sudoers /etc/sudoers.d | grep -v ':[0-9]*:[[:space:]]*#'; "
                         "awk -F: '$2 == \"\" {print \"no password: \" $1}' /etc/shadow; ls /etc/ssh/ssh_host_* 2>/dev/null; "
-                        f"grep -rlsF '{hashed}' /etc /var /home /root /usr/share | grep -v '^/etc/shadow-*$'; journalctl --no-pager -o cat | grep -cF '{hashed}' | grep -vx 0")
+                        'grep -rlsF "$h" /etc /var /home /root /usr/share | grep -v "^/etc/shadow-*$"; journalctl --no-pager | grep -F "$h" | cut -c1-200')
     check("no live user, automatic login, passwordless account or saved password", text == "", text)
     code, text = vm.run("runuser -l asha -c 'sudo -n true'")
     check("sudo asks for the password", code != 0, text)
