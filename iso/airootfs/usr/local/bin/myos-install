@@ -3,9 +3,8 @@
 #   myos-install           the questions
 #   myos-install --menus   archinstall's own menus: other disk layouts, disk encryption, languages
 set -uo pipefail
-umask 077
 defaults=/usr/share/myos/install.json
-work=$(mktemp -d)
+work=$(mktemp -d) # for this user only; a umask would also apply to the folders of the new system
 trap 'rm -rf "$work"' EXIT
 bold=$'\e[1m' plain=$'\e[0m'
 say() { printf '%s\n' "$@"; }
@@ -114,6 +113,8 @@ if [[ ${answer,,} != yes ]]; then say "" "Nothing was changed."; finish 0; fi
 
 # --- The answers as archinstall reads them: one FAT boot partition and the rest for MyOS,
 # as in its own suggestion for a whole disk. An old-style BIOS cannot use more than 2 TiB.
+# No keyboard layout means US. For any other archinstall starts the half-made system in a
+# container, and waits forever if that does not work.
 mib=$(( $(lsblk -bdnro SIZE "$disk") / 1048576 - 1 )) flags='["boot", "esp"]'
 if [[ ! -d /sys/firmware/efi ]]; then
     flags='["boot"]'
@@ -123,7 +124,7 @@ jq --arg disk "$disk" --arg zone "$zone" --argjson mib "$mib" --argjson flags "$
     def size($n): {value: $n, unit: "MiB", sector_size: {value: $sector, unit: "B"}};
     def part($id; $start; $length; $fs; $at; $flags): {obj_id: $id, status: "create", type: "primary", start: size($start),
         size: size($length), fs_type: $fs, mountpoint: $at, mount_options: [], flags: $flags, btrfs: [], dev_path: null};
-    . + {timezone: $zone, disk_config: {config_type: "default_layout", device_modifications: [{device: $disk, wipe: true, partitions: [
+    . + {timezone: $zone, locale_config: {kb_layout: ""}, disk_config: {config_type: "default_layout", device_modifications: [{device: $disk, wipe: true, partitions: [
         part("2c3fa2d5-2c79-4fab-86ec-22d0ea1543c0"; 1; 1024; "fat32"; "/boot"; $flags),
         part("3e7018a0-363b-4d05-ab83-8e82d13db208"; 1025; $mib - 1025; "ext4"; "/"; [])]}]}}' "$defaults" > "$work/config.json" || finish 1
 jq -n --arg user "$user" --arg hash "$hash" '{users: [{username: $user, enc_password: $hash, sudo: true}]}' > "$work/creds.json" || finish 1
@@ -132,6 +133,7 @@ jq -n --arg user "$user" --arg hash "$hash" '{users: [{username: $user, enc_pass
 # (LVM, encryption) that were switched on at start. Nothing can be erased until they let go.
 clear_disk() {
     local name type
+    sudo machinectl terminate archinstall 2>/dev/null
     sudo umount -qR /mnt
     while read -r name type; do
         sudo swapoff "$name" 2>/dev/null

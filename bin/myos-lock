@@ -18,8 +18,9 @@ if flock -n 9; then # held by the line below for as long as the screen is locked
     setsid -f sh -c 'for try in 1 2 3 4 5; do stdbuf -oL hyprlock "$@" && break; sleep 1; done' sh "$@" > "$log" 2>&1
 fi
 exec 9>&-
-for _ in $(seq 40); do # systemd waits 5 seconds before it sleeps anyway
-    grep -q "onLockLocked" "$log" && exit
+for _ in $(seq 35); do # systemd waits 5 seconds before it sleeps anyway
+    # The compositor says so as soon as it has decided; its next picture still has to come.
+    if grep -q "onLockLocked" "$log"; then sleep 0.5; exit; fi
     sleep 0.1
 done
 notify-send -u critical "The screen is not locked" "See $log"

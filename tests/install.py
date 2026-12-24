@@ -43,7 +43,7 @@ def note(text):
 
 
 def shot(name):
-    subprocess.run(["import", "-window", "root", str(out / f"{name}.png")], check=False)
+    subprocess.run(["import", "-window", "root", str(out / f"{name.replace(' ', '-')}.png")], check=False)
 
 
 def wait(name, script, timeout=60, user=None):
@@ -221,13 +221,15 @@ try:
     vm.run("sed -i 's/timeout = 360/timeout = 100/' /home/live/.config/hypr/hypridle.conf; pkill -x hypridle")
     vm.run("setsid -f hypridle >/dev/null 2>&1", user=live)
     answer("yes")
-    started, cut = time.time(), False
-    while time.time() - started < 2700:
+    started, cut, size, last, news = time.time(), False, "", None, time.time()
+    while time.time() - started < 2700 and time.time() - news < 480:
         time.sleep(5)
         text = terminal(live)
         if "MyOS is installed" in text or "did not finish" in text:
             break
         size = vm.run("du -sm /mnt/var/cache/pacman/pkg 2>/dev/null | cut -f1")[1]
+        if (text, size) != last:
+            last, news = (text, size), time.time()
         if not cut and size.isdigit() and int(size) > 700:
             cut = True
             vm.link(False)
