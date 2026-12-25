@@ -28,7 +28,7 @@ poppler-glib
 file-roller
 firefox
 mousepad
-imv
+loupe
 btop
 wlopm
 wl-clipboard

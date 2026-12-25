@@ -11,7 +11,7 @@ depends=(myos-theme mpvpaper hyprland labwc quickshell waybar rofi swaync awww s
          hyprlock hypridle swayidle mate-polkit xdg-desktop-portal-hyprland xdg-desktop-portal-wlr xdg-desktop-portal-gtk
          ffmpeg grim slurp satty wl-clipboard cliphist wlopm brightnessctl playerctl jq libnotify
          mesa-utils pciutils qt6ct kvantum qt6-svg inter-font ttf-jetbrains-mono-nerd
-         network-manager-applet blueman gsettings-desktop-schemas)
+         network-manager-applet blueman gsettings-desktop-schemas xdg-user-dirs)
 optdepends=('linux-wallpaperengine-git: Wallpaper Engine scenes'
             'hyprsunset: night light button'
             'distrobox: Parrot toolbox (myos-parrot)')
@@ -24,6 +24,7 @@ package() {
     install -Dm644 -t "$pkgdir/usr/share/myos/wallpapers" wallpapers/aurora.mp4 wallpapers/aurora.jpg
     install -Dm644 -t "$pkgdir/usr/share/myos/packages" packages/*.txt
     install -Dm644 -t "$pkgdir/usr/share/wayland-sessions" sessions/*.desktop
+    install -Dm644 -t "$pkgdir/usr/share/applications" system/{myos-update.desktop,mimeapps.list}
     install -Dm644 -t "$pkgdir/usr/share/sddm/themes/myos" sddm/myos/*
     install -Dm644 wallpapers/aurora.jpg "$pkgdir/usr/share/sddm/themes/myos/background.jpg"
     install -Dm644 wallpapers/aurora-blurred.jpg "$pkgdir/usr/share/sddm/themes/myos/background-blurred.jpg"

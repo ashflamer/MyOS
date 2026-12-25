@@ -1,6 +1,6 @@
 {
     "dock": {
-        "pinned": ["thunar", "firefox", "kitty", "org.xfce.mousepad", "btop"],
+        "pinned": ["org.gnome.Software", "thunar", "firefox", "kitty", "org.xfce.mousepad", "btop"],
         "autohide": true,
         "magnify": true,
         "iconSize": 50,

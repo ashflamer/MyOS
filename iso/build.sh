@@ -46,13 +46,16 @@ cp "$repo"/myos.db "$repo"/*.pkg.tar.zst "$profile"/airootfs/opt/myos/repo/
 cp -R "$root"/iso/airootfs/. "$profile"/airootfs/
 chmod 755 "$profile"/airootfs/usr/local/bin/*
 
-# Installer defaults. Everything else is asked by archinstall.
+# Installer defaults. The rest is asked by myos-install.
 mkdir -p "$profile"/airootfs/usr/share/myos
 # The new system's keyring is not trusted yet, and myos-setup needs pacman.
 # The repository on the ISO is gone after the reboot, so drop it.
+# archinstall puts GRUB only where firmware looks when it knows no better. An entry of
+# its own comes before what an earlier system left in the firmware's list.
 # shellcheck disable=SC2016
 finish='pacman-key --init && pacman-key --populate archlinux
 sed -i "/^\[myos\]/,/^Server/d" /etc/pacman.conf
+[ ! -d /sys/firmware/efi/efivars ] || grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=MyOS || true
 myos-setup $(awk -F: "\$3 >= 1000 && \$3 < 60000 {print \$1}" /etc/passwd)'
 names "$root"/packages/{base,desktop,compat}.txt | jq -R . | jq -s --arg finish "$finish" '{
     hostname: "myos",
@@ -119,6 +122,7 @@ file_permissions=(
   ["/etc/sudoers.d"]="0:0:750"
   ["/etc/sudoers.d/live"]="0:0:440"
   ["/usr/local/bin/myos-install"]="0:0:755"
+  ["/usr/local/bin/pacstrap"]="0:0:755"
 )
 DEF
 

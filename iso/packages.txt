@@ -2,8 +2,6 @@
 base
 linux
 linux-firmware
-linux-firmware-marvell
-sof-firmware
 amd-ucode
 intel-ucode
 mkinitcpio
@@ -33,7 +31,6 @@ ddrescue
 testdisk
 smartmontools
 usbutils
-wireless-regdb
 iw
 wpa_supplicant
 qemu-guest-agent

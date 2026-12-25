@@ -16,8 +16,8 @@ vm = VM(out / "vm", "-cdrom", iso, "-boot", "d")
 failures = []
 # What bin/, config/ and shell/ start by name.
 PROGRAMS = """awww blueman-manager brightnessctl btop cliphist eglinfo ffmpeg firefox flock file-roller grim
-hypridle hyprlock hyprpicker hyprsunset imv jq kitty lspci mousepad mpv mpvpaper nm-connection-editor notify-send
-nwg-look pavucontrol playerctl qt6ct rofi satty slurp swayidle swaync-client thunar waybar wl-copy wl-paste wlopm wpctl""".split()
+hypridle hyprlock hyprpicker hyprsunset jq kitty loupe lspci mousepad mpv mpvpaper nm-connection-editor nmcli notify-send
+nwg-look pavucontrol playerctl qt6ct rofi satty slurp swayidle swaync-client thunar waybar wl-copy wl-paste wlopm wpctl xdg-user-dirs-update""".split()
 
 
 def check(name, ok, detail=""):
@@ -146,6 +146,9 @@ def lock_screen(session):
         for turn in (1, 2, 3):
             sleep(session, turn)
     vm.run("passwd -d live")
+    vm.key("meta_l+l")
+    time.sleep(5)
+    check(f"{session}: a user without a password is not locked out", user("pidof hyprlock")[0] != 0)
 
 
 def report():

@@ -10,3 +10,9 @@ color-scheme='prefer-dark'
 
 [org.gnome.desktop.wm.preferences]
 button-layout='close,minimize,maximize:'
+
+# The menu bar shows this already, and "myos-menu wifi" says how joining a network went.
+[org.gnome.nm-applet]
+disable-connected-notifications=true
+disable-disconnected-notifications=true
+suppress-wireless-networks-available=true

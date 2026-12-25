@@ -19,7 +19,7 @@
     "buttons-grid": {
       "buttons-per-row": 4,
       "actions": [
-        { "label": "󰤨", "command": "nm-connection-editor" },
+        { "label": "󰤨", "command": "myos-menu wifi" },
         { "label": "󰂯", "command": "blueman-manager" },
         { "label": "󰖔", "type": "toggle", "command": "sh -c 'if [ \"$SWAYNC_TOGGLE_STATE\" = true ]; then exec hyprsunset -t 4200; else pkill hyprsunset; fi'", "update-command": "sh -c 'pgrep -x hyprsunset >/dev/null && echo true || echo false'" },
         { "label": "󰹑", "command": "myos-screenshot area" },

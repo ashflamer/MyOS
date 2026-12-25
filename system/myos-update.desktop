@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=System Update
+Comment=Update the system and all apps
+Exec=kitty --class myos-float -o confirm_os_window_close=1 -o remember_window_size=no -o initial_window_width=96c -o initial_window_height=30c myos-update
+Icon=system-software-update
+Categories=System;
+Keywords=upgrade;pacman;packages;

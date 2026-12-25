@@ -24,14 +24,14 @@ return function(tier)
     -- Media and pixels should never be see-through.
     hl.window_rule({
         name  = "opaque-media",
-        match = { class = "^(mpv|imv|firefox|chromium|google-chrome|brave-browser|vlc|gimp|krita|steam_app_.*|gamescope|wine|.*\\.exe)$" },
+        match = { class = "^(mpv|org.gnome.Loupe|firefox|chromium|google-chrome|brave-browser|vlc|gimp|krita|steam_app_.*|gamescope|wine|.*\\.exe)$" },
         opacity = "1.0 override 1.0 override",
     })
 
     -- Small tools float in the middle, as dialogs do on macOS.
     hl.window_rule({
         name  = "float-tools",
-        match = { class = "^(org.pulseaudio.pavucontrol|pavucontrol|blueman-manager|nm-connection-editor|nwg-look|qt6ct|kvantummanager|file-roller|org.gnome.FileRoller|imv|myos-float|xdg-desktop-portal-gtk|system-config-printer)$" },
+        match = { class = "^(org.pulseaudio.pavucontrol|pavucontrol|blueman-manager|nm-connection-editor|nwg-look|qt6ct|kvantummanager|file-roller|org.gnome.FileRoller|myos-float|xdg-desktop-portal-gtk|system-config-printer)$" },
         float = true, center = true, size = { "monitor_w * 0.5", "monitor_h * 0.6" },
     })
     hl.window_rule({ name = "password-prompt", match = { class = "^polkit-mate.*$" }, float = true, center = true, dim_around = true })

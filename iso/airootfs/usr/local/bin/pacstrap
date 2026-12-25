@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# archinstall runs pacstrap once and gives up when a download fails, with the disk
+# already erased. This one waits for the network to come back and goes on; pacman
+# keeps what did arrive.
+for try in {1..10}; do
+    /usr/bin/pacstrap "$@" && exit
+    (( try < 10 )) || break
+    echo "A download failed. Trying again as soon as the internet is back."
+    sleep 5
+    until curl -sfo /dev/null --max-time 10 https://archlinux.org || curl -sfo /dev/null --max-time 10 https://geo.mirror.pkgbuild.com; do sleep 3; done
+done
+exit 1

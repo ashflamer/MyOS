@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Updates the system (pacman) and the apps from the store (Flatpak). "System Update" in the launcher.
+set -uo pipefail
+printf '\e[1mSystem Update\e[0m\n\nYour password is needed to change the system. Nothing shows while you type it.\n\n'
+failed=
+# The keys first: with old ones every newer package looks forged.
+sudo pacman -Sy --needed --noconfirm archlinux-keyring && sudo pacman -Su || failed=1
+if command -v flatpak >/dev/null; then
+    printf '\nApps from the store:\n'
+    flatpak update -y || failed=1
+fi
+echo
+if [[ -n $failed ]]; then
+    echo "Something was not updated; the reason is above. Trying again later often helps."
+elif [[ ! -d /usr/lib/modules/$(uname -r) ]]; then
+    echo "Everything is up to date. Restart the computer to finish."
+else
+    echo "Everything is up to date."
+fi
+read -rp "Press Enter to close. "

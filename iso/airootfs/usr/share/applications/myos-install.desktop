@@ -2,6 +2,6 @@
 Type=Application
 Name=Install MyOS
 Comment=Put MyOS on this computer
-Exec=kitty --class myos-float myos-install
+Exec=kitty --class myos-float -o confirm_os_window_close=1 -o remember_window_size=no -o initial_window_width=96c -o initial_window_height=30c myos-install
 Icon=system-software-install
 Categories=System;

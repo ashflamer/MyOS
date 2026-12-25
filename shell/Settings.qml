@@ -41,7 +41,7 @@ Singleton {
         JsonAdapter {
             id: adapter
             property JsonObject dock: JsonObject {
-                property list<string> pinned: ["thunar", "firefox", "kitty", "org.xfce.mousepad", "btop"]
+                property list<string> pinned: ["org.gnome.Software", "thunar", "firefox", "kitty", "org.xfce.mousepad", "btop"]
                 property bool autohide: true
                 property bool magnify: true
                 property int iconSize: 50

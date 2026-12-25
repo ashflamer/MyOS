@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every menu of the desktop, drawn by Rofi.
-#   myos-menu spotlight|launchpad|clipboard|wallpaper|tier|keys|power
+#   myos-menu spotlight|launchpad|wifi|clipboard|wallpaper|tier|keys|power
 set -euo pipefail
 
 # Without blur behind it the glass has to be opaque to stay readable.
@@ -11,12 +11,97 @@ fi
 menu() { rofi "${glass[@]}" "$@"; }
 choose() { menu -dmenu -i -p "" -theme-str "entry { placeholder: \"$1\"; }" "${@:2}"; }
 
+# --- Wi-Fi: join, leave, turn on and off.
+# The saved settings of a network, if there are any.
+wifi_saved() {
+    local id
+    for id in $(nmcli -g uuid,type connection | sed -n 's/:802-11-wireless$//p'); do
+        [[ $(nmcli -e no -g 802-11-wireless.ssid connection show "$id") == "$1" ]] || continue
+        echo "$id"
+        return
+    done
+}
+wifi_connect() { # NAME PASSWORD
+    local out line pid asked=0
+    # The password goes to its input and not into an argument, which other programs could read.
+    exec {out}< <(LC_ALL=C exec nmcli --ask -w 45 device wifi connect "$1" <<<"$2" 2>&1)
+    pid=$!
+    while read -r line <&"$out"; do
+        # It offers a wrong password again and again until the time is up. Asking twice means wrong.
+        if [[ $line == *"required to access the wireless network"* ]] && (( ++asked == 2 )); then kill "$pid"; fi
+    done
+    exec {out}<&-
+    wait "$pid"
+}
+wifi_join() { # NAME SECURITY
+    local saved id shown=${1//[\"\\]/} question password=
+    saved=$(wifi_saved "$1")
+    if [[ $2 == *802.1X* && -z $saved ]]; then
+        notify-send "$shown asks for a user name" "Add it here with the + button: Wi-Fi, then the Security tab."
+        exec nm-connection-editor
+    fi
+    [[ -n $saved || -z $2 || $2 == OWE ]] || question="Password for $shown"
+    while :; do
+        if [[ -n ${question:-} ]]; then
+            password=$(choose "$question" -password </dev/null) || return 0
+            [[ -z $saved ]] || nmcli connection delete uuid "$saved" >/dev/null
+            saved=
+        fi
+        notify-send -t 5000 "Wi-Fi" "Connecting to $shown"
+        if wifi_connect "$1" "$password"; then
+            notify-send "Wi-Fi" "Connected to $shown"
+            return
+        fi
+        # Do not keep a wrong password.
+        [[ -n $saved ]] || { id=$(wifi_saved "$1"); [[ -z $id ]] || nmcli connection delete uuid "$id" >/dev/null; }
+        if [[ -z $2 ]]; then notify-send "Wi-Fi" "Could not connect to $shown"; return; fi
+        question="That did not work. Password for $shown"
+    done
+}
+wifi() {
+    local scan=no rows names kinds used signal kind name icon pick
+    local -A seen
+    if ! grep -qx wifi <<<"$(nmcli -g TYPE device)"; then
+        pick=$(echo "󰒓  Network settings" | choose "No Wi-Fi adapter found") || return 0
+        exec nm-connection-editor
+    fi
+    if [[ $(LC_ALL=C nmcli radio wifi) != enabled ]]; then
+        pick=$(printf '%s\n' "󰤨  Turn Wi-Fi on" "󰒓  Network settings" | choose "Wi-Fi is off") || return 0
+        [[ $pick == *on ]] || exec nm-connection-editor
+        nmcli radio wifi on
+        sleep 2
+        scan=yes
+    fi
+    while :; do
+        rows=() names=() kinds=() seen=()
+        while IFS=: read -r used signal kind name; do
+            # Hidden networks have no name; one network can have several stations.
+            [[ -n $name && -z ${seen[$name]:-} ]] || continue
+            seen[$name]=1 names+=("$name") kinds+=("$kind")
+            if (( signal >= 75 )); then icon=󰤨; elif (( signal >= 50 )); then icon=󰤥; elif (( signal >= 25 )); then icon=󰤢; else icon=󰤟; fi
+            [[ -z $kind ]] || name+="  󰌾"
+            [[ $used != "*" ]] || name+="  ✓"
+            rows+=("$icon  $name")
+        done < <(nmcli -e no -t -f IN-USE,SIGNAL,SECURITY,SSID device wifi list --rescan "$scan")
+        if (( ! ${#rows[@]} )) && [[ $scan == no ]]; then scan=yes; continue; fi
+        pick=$(printf '%s\n' "${rows[@]}" "󰑐  Search again" "󰤮  Turn Wi-Fi off" "󰒓  Network settings" | choose "Wi-Fi networks" -format i -no-custom) || return 0
+        case $(( pick - ${#rows[@]} )) in
+            0) scan=yes ;;
+            1) nmcli radio wifi off; return ;;
+            2) exec nm-connection-editor ;;
+            *) wifi_join "${names[pick]}" "${kinds[pick]}"; return ;;
+        esac
+    done
+}
+
 # A second press of the shortcut closes the menu.
 if pkill -x rofi; then exit; fi
 
 case ${1:-spotlight} in
     spotlight) menu -show combi ;;
     launchpad) menu -show drun -theme launchpad -theme-str 'entry { placeholder: "Search"; }' ;;
+
+    wifi) wifi ;;
 
     clipboard)
         pick=$(cliphist list | choose "Clipboard history" -display-columns 2) || exit 0
@@ -27,7 +112,7 @@ case ${1:-spotlight} in
             icon=$file name=$(basename "${file%.*}")
             case $file in *.mp4|*.webm|*.mkv|*.mov) icon=thumbnail://$file name+=" (live)" ;; esac
             printf '%s\0icon\x1f%s\x1finfo\x1f%s\n' "$name" "$icon" "$file"
-        done | choose "Wallpaper" -format i -theme-str 'listview { columns: 3; lines: 3; fixed-columns: true; flow: horizontal; } element { orientation: vertical; } element-icon { size: 150px; } element-text { horizontal-align: 0.5; } window { width: 760px; }') || exit 0
+        done | choose "Wallpaper" -format i -no-custom -theme-str 'listview { columns: 3; lines: 3; fixed-columns: true; flow: horizontal; } element { orientation: vertical; } element-icon { size: 150px; } element-text { horizontal-align: 0.5; } window { width: 760px; }') || exit 0
         mapfile -t files < <(myos-wallpaper list)
         myos-wallpaper set "${files[$pick]}" ;;
 
@@ -43,7 +128,33 @@ case ${1:-spotlight} in
         myos-tier "${pick%% *}" ;;
 
     keys)
-        [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || exit 0
+        if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+            # The ones in config/labwc/rc.xml, which has no descriptions.
+            choose "Shortcuts" -theme-str 'element-text { font: "JetBrainsMono Nerd Font 11"; } listview { lines: 9; }' >/dev/null <<'KEYS' || true
+Super + Space               Spotlight search
+Super + A                   Launchpad
+Super + Return              Terminal
+Super + E                   Files
+Super + B                   Browser
+Super + Q                   Close window
+Super + M                   Minimise window
+Super + F                   Full screen
+Super + Shift + F           Zoom window
+Super + Tab                 Next window
+Super + Left / Right        Window to the left or right half
+Super + 1 to 4              Workspace 1 to 4
+Super + Shift + 1 to 4      Move window to workspace 1 to 4
+Super + V                   Clipboard history
+Super + N                   Control centre
+Super + W                   Choose wallpaper
+Super + G                   Graphics quality
+Super + L                   Lock screen
+Super + Escape              Power menu
+Print                       Screenshot an area
+Shift + Print               Screenshot the screen
+KEYS
+            exit
+        fi
         hyprctl binds -j | jq -r '
             def held($bit): (.modmask / $bit | floor) % 2 == 1;
             .[] | select((.description // "") != "") |
@@ -51,7 +162,7 @@ case ${1:-spotlight} in
               if held(8) then "Alt" else empty end, if held(1) then "Shift" else empty end,
               (.key | sub("mouse:272"; "left drag") | sub("mouse:273"; "right drag"))] | join(" + ")) as $keys |
             "\($keys)\(" " * ([28 - ($keys | length), 1] | max))\(.description)"' |
-            choose "Shortcuts" -theme-str 'element-text { font: "JetBrainsMono Nerd Font 11"; } listview { lines: 14; }' >/dev/null || true ;;
+            choose "Shortcuts" -theme-str 'element-text { font: "JetBrainsMono Nerd Font 11"; } listview { lines: 9; }' >/dev/null || true ;;
 
     power)
         pick=$(printf '%s\n' "󰌾  Lock" "󰒲  Sleep" "󰍃  Log out" "󰜉  Restart" "󰐥  Shut down" |

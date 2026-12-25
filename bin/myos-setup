@@ -70,7 +70,10 @@ setup_firewall() {
 }
 
 # A download problem must not abort the whole installation.
-if (( drivers )) && ! install_drivers; then
+for (( try = 0; drivers && try < 3; try++ )); do
+    if install_drivers; then drivers=0; else sleep 10; fi
+done
+if (( drivers )); then
     echo "The GPU drivers were not installed. Run this again when online: sudo myos-setup $*" >&2
 fi
 for unit in sddm.service NetworkManager.service bluetooth.service power-profiles-daemon.service cups.socket; do
