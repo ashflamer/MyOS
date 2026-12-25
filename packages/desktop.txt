@@ -18,7 +18,6 @@ awww
 mpv
 ffmpeg
 sddm
-weston
 kitty
 thunar
 thunar-archive-plugin
