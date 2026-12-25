@@ -50,9 +50,21 @@ detect() {
 
 # Hyprland needs real OpenGL ES 3. Without it labwc gives a usable desktop.
 session() {
-    local info
-    [[ -n $(primary_card) ]] || { echo labwc; return; }
-    info=$(eglinfo -B -p gbm 2>/dev/null || true)
+    local info card driver override=
+    card=$(primary_card) || { echo labwc; return; }
+    driver=$(basename "$(readlink -f "$card/device/driver" 2>/dev/null)")
+    # Test the GPU the desktop will render on (the boot VGA), not whichever
+    # EGL device Mesa enumerates first on hybrid laptops.
+    case $driver in
+        i915|xe) override=iris ;;
+        amdgpu|radeon) override=radeonsi ;;
+        nouveau) override=nouveau ;;
+    esac
+    if [[ -n $override ]]; then
+        info=$(MESA_LOADER_DRIVER_OVERRIDE=$override eglinfo -B -p gbm 2>/dev/null || true)
+    else
+        info=$(eglinfo -B -p gbm 2>/dev/null || true)
+    fi
     if grep -qiE 'llvmpipe|softpipe|swrast' <<<"$info" || ! grep -qE 'OpenGL ES 3\.' <<<"$info"; then
         echo labwc
     else

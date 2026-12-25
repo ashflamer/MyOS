@@ -52,10 +52,18 @@ mkdir -p "$profile"/airootfs/usr/share/myos
 # The repository on the ISO is gone after the reboot, so drop it.
 # archinstall puts GRUB only where firmware looks when it knows no better. An entry of
 # its own comes before what an earlier system left in the firmware's list.
+# GRUB's menu also lists firmware BootNext chainload entries from an earlier system,
+# and can end up defaulting to one of them; pin the default to the Arch Linux entry.
 # shellcheck disable=SC2016
 finish='pacman-key --init && pacman-key --populate archlinux
 sed -i "/^\[myos\]/,/^Server/d" /etc/pacman.conf
 [ ! -d /sys/firmware/efi/efivars ] || grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=MyOS || true
+sed -i "s/^GRUB_DEFAULT=.*/GRUB_DEFAULT=0/; s/^GRUB_SAVEDEFAULT=.*/GRUB_SAVEDEFAULT=false/; s/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/; s/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=hidden/" /etc/default/grub
+grep -q "^GRUB_DEFAULT=" /etc/default/grub || echo "GRUB_DEFAULT=0" >> /etc/default/grub
+grep -q "^GRUB_SAVEDEFAULT=" /etc/default/grub || echo "GRUB_SAVEDEFAULT=false" >> /etc/default/grub
+grep -q "^GRUB_TIMEOUT=" /etc/default/grub || echo "GRUB_TIMEOUT=0" >> /etc/default/grub
+grep -q "^GRUB_TIMEOUT_STYLE=" /etc/default/grub || echo "GRUB_TIMEOUT_STYLE=hidden" >> /etc/default/grub
+grub-mkconfig -o /boot/grub/grub.cfg || true
 myos-setup $(awk -F: "\$3 >= 1000 && \$3 < 60000 {print \$1}" /etc/passwd)'
 names "$root"/packages/{base,desktop,compat}.txt | jq -R . | jq -s --arg finish "$finish" '{
     hostname: "myos",
