@@ -493,6 +493,8 @@ try:
         note(text)
         current = re.search(r"BootCurrent: (\w+)", text)
         check("the firmware starts MyOS from its own entry", bool(current) and f"Boot{current[1]}* MyOS" in text, text)
+    code, text = vm.run("grep -q '^GRUB_DEFAULT=0$' /etc/default/grub && grep -q '^GRUB_SAVEDEFAULT=false$' /etc/default/grub && echo fine")
+    check("GRUB defaults to the Arch Linux entry", text.strip() == "fine", text)
     code, text = vm.run("journalctl -b -p 3 --no-pager -o cat | sort | uniq -c | sort -rn | head -15; coredumpctl list --no-legend --no-pager")
     note("errors in the log:\n" + text)
     security()
