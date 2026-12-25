@@ -1,13 +1,15 @@
 import QtQuick
+import QtQuick.Window
 
 // Login screen. The sharp wallpaper melts into its pre-blurred copy, then the
 // clock and the password field rise into place.
 Rectangle {
     id: root
     // Follow the real screen. A fixed 1920x1080 canvas crops the password
-    // panel off the bottom of smaller laptop displays (e.g. 1366x768).
-    width: parent ? parent.width : 1920
-    height: parent ? parent.height : 1080
+    // panel off smaller laptop displays (e.g. 1366x768). The greeter gives
+    // the theme no parent item, so size from the screen itself.
+    width: Screen.width
+    height: Screen.height
     color: "#0a0b10"
 
     property int user: Math.max(0, userModel.lastIndex)

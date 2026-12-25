@@ -497,6 +497,8 @@ try:
     check("GRUB boots the Arch Linux entry direct", text.strip() == "fine", text)
     code, text = vm.run("grep -q '^DisplayServer=wayland$' /usr/lib/sddm/sddm.conf.d/myos.conf && grep -q '^CompositorCommand=/usr/bin/labwc$' /usr/lib/sddm/sddm.conf.d/myos.conf && echo fine")
     check("the greeter runs on Wayland with labwc, not Xorg", text.strip() == "fine", text)
+    code, text = vm.run("grep -q 'hwdec=no' /usr/bin/myos-wallpaper && grep -q 'width: Screen.width' /usr/share/sddm/themes/myos/Main.qml && echo fine")
+    check("wallpaper decodes on CPU and the greeter sizes to the screen", text.strip() == "fine", text)
     code, text = vm.run("journalctl -b -p 3 --no-pager -o cat | sort | uniq -c | sort -rn | head -15; coredumpctl list --no-legend --no-pager")
     note("errors in the log:\n" + text)
     security()
