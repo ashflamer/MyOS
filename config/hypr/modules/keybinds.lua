@@ -26,7 +26,7 @@ bind(mod .. " + L",              run("myos-lock"), "Lock screen")
 
 -- Windows
 bind(mod .. " + Q",         hl.dsp.window.close(),                            "Close window")
-bind(mod .. " + M",         function() windows.minimize(hl.get_active_window()) end, "Minimise window")
+bind(mod .. " + M",         function() windows.toggle() end, "Minimise or restore window")
 bind(mod .. " + F",         hl.dsp.window.fullscreen({ mode = "fullscreen" }), "Full screen")
 bind(mod .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "maximized" }),  "Zoom window")
 bind(mod .. " + T",         hl.dsp.window.float({ action = "toggle" }),        "Float or tile window")
