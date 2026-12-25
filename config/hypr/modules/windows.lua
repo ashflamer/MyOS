@@ -51,4 +51,4 @@ hl.on("window.active", function(w)
     if parked(w) then restore(w) end
 end)
 
-return { minimize = minimize }
+return { minimize = minimize, toggle = toggle }
