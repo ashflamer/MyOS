@@ -81,10 +81,12 @@ for unit in sddm.service NetworkManager.service bluetooth.service power-profiles
 done
 setup_firewall || echo "The firewall could not be set up. Turn it on with: sudo ufw enable" >&2
 for user; do setup_user "$user"; done
-# Preselect MyOS on the login screen, unless one of its sessions was used last.
+# Preselect the auto MyOS session on the login screen. It checks the GPU at
+# every login and picks Hyprland or the light session to fit. Re-running setup
+# repairs a preselection stuck on one fixed session from earlier debugging.
 # SDDM would otherwise offer plain Hyprland, which has no fallback for weak GPUs.
 state=$(getent passwd sddm | cut -d: -f6)
-if [[ -n $state ]] && ! grep -qs '^Session=.*/myos' "$state/state.conf"; then
+if [[ -n $state ]] && ! grep -qs '^Session=/usr/share/wayland-sessions/myos.desktop$' "$state/state.conf"; then
     install -d -m 750 -o sddm -g sddm "$state"
     printf '[Last]\nSession=/usr/share/wayland-sessions/myos.desktop\nUser=%s\n' "$1" |
         install -m 600 -o sddm -g sddm /dev/stdin "$state/state.conf"
