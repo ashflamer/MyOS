@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 40
     outputs: { run: "${{ steps.which.outputs.run }}" }
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
       - id: which
         run: echo "run=${REUSE_RUN:-$GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
@@ -48,7 +48,7 @@ jobs:
           - { name: Install and use it (UEFI), id: install-uefi, script: install.py, laptop: uefi }
           - { name: Install and use it (BIOS), id: install-bios, script: install.py, laptop: bios }
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
         with: { name: myos-iso, path: iso-image, run-id: "${{ needs.build.outputs.run }}", github-token: "${{ github.token }}" }
