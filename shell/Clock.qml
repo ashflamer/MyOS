@@ -29,6 +29,7 @@ PanelWindow {
         anchors.fill: parent
         now: clock.date
         use24h: Settings.clock.use24h
+        card: Settings.clock.card
         glass: Settings.glass
         effects: Settings.effects
     }

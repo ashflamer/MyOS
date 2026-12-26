@@ -50,6 +50,7 @@ Singleton {
             property JsonObject clock: JsonObject {
                 property bool show: true
                 property bool use24h: true
+                property bool card: true // false: clock text plain on the wallpaper (iOS style)
                 property string position: "top" // top, center, bottom-left, top-right, ...
             }
         }

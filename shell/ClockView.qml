@@ -10,13 +10,15 @@ Item {
 
     property date now: new Date()
     property bool use24h: true
+    property bool card: true    // card background; off = text plain on the wallpaper (iOS style)
     property bool glass: true   // the compositor blurs behind us
     property bool effects: true // real shadow; otherwise a cheap outline
 
-    implicitWidth: content.implicitWidth + 64
-    implicitHeight: content.implicitHeight + 34
+    implicitWidth: content.implicitWidth + (root.card ? 64 : 16)
+    implicitHeight: content.implicitHeight + (root.card ? 34 : 16)
 
     Rectangle {
+        visible: root.card
         anchors.fill: parent
         radius: 26
         // 55% tint keeps white text above 4.5:1 even on a pure white frame.
