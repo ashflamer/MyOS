@@ -35,6 +35,13 @@ light session that looks the same and skips the effects.
 7. Restart, pull out the stick and log in. The session, shown at the bottom left,
    should say **MyOS**.
 
+> **Live desktop warning:** the live session needs no password (it logs in as
+> `live` with passwordless `sudo`) so that anyone at the keyboard has full
+> control. That is by design for trying and installing — never leave a booted
+> live USB unattended, and don't boot it on shared machines. Installing
+> removes it completely: the installed system has no `live` user, no
+> auto-login, and `sudo` asks for your password.
+
 For another disk layout, disk encryption or another language, open a terminal and run
 `myos-install --menus` instead. It opens the menus of archinstall.
 
@@ -167,6 +174,11 @@ What to know:
   programs in them can read your files.
 - AppArmor and Firejail come with the security tools but do nothing until you set
   them up.
+- **Bluetooth and printing** are switched on at install so headsets, keyboards and
+  printers just work. Bluetooth is not discoverable by default, and CUPS only
+  listens when a print job wakes it (socket activation). Turn either off with
+  `sudo systemctl disable --now bluetooth.service` or
+  `sudo systemctl disable --now cups.socket`.
 
 ## Weak or no GPU
 

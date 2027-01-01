@@ -11,11 +11,18 @@ say() { printf '%s\n' "$@"; }
 finish() { read -rp "Press Enter to close. "; exit "$1"; }
 
 # Laptops with an old battery start with a wrong clock, and then no secure website works.
+# HTTPS first: the Date header then arrives over TLS from Arch, so a hostile network
+# cannot feed us a fake clock. Plain HTTP is only a last resort, and garbage
+# parses (before 2020, after 2100) are rejected either way.
 set_clock() {
     [[ $(timedatectl show -p NTPSynchronized --value) != yes ]] || return 0
-    local now
-    now=$(curl -sI --max-time 8 http://ping.archlinux.org/nm-check.txt | tr -d '\r' | sed -n 's/^[Dd]ate: //p')
-    [[ -z $now ]] || sudo date -s "$now" >/dev/null
+    local now epoch
+    now=$(curl -sI --max-time 8 https://archlinux.org | tr -d '\r' | sed -n 's/^[Dd]ate: //p')
+    [[ -n $now ]] || now=$(curl -sI --max-time 8 http://ping.archlinux.org/nm-check.txt | tr -d '\r' | sed -n 's/^[Dd]ate: //p')
+    [[ -n $now ]] || return 0
+    epoch=$(date -d "$now" +%s 2>/dev/null) || return 0
+    (( epoch >= 1577836800 && epoch <= 4102444800 )) || return 0
+    sudo date -s "@$epoch" >/dev/null
 }
 online() { set_clock; curl -sfo /dev/null --max-time 10 https://archlinux.org || curl -sfo /dev/null --max-time 10 https://geo.mirror.pkgbuild.com; }
 
