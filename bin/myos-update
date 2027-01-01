@@ -12,6 +12,7 @@ fi
 echo
 if [[ -n $failed ]]; then
     echo "Something was not updated; the reason is above. Trying again later often helps."
+    echo "If it stopped halfway, finish it with: sudo pacman -Sy archlinux-keyring && sudo pacman -Su"
 elif [[ ! -d /usr/lib/modules/$(uname -r) ]]; then
     echo "Everything is up to date. Restart the computer to finish."
 else

@@ -27,7 +27,7 @@ jobs:
         if: env.REUSE_RUN == ''
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
-          docker run --rm --privileged -v "$PWD:/myos" -v /mnt:/var/tmp -w /myos archlinux:latest .github/build-in-container.sh > build.log 2>&1 ||
+          docker run --rm --privileged -v "$PWD:/myos" -v /mnt:/var/tmp -w /myos archlinux@sha256:2ae190ae22928877ca9c8c3b6f4843db3462597fea2c376958402e05715f731c .github/build-in-container.sh > build.log 2>&1 ||
             { cat build.log; echo "::error::$(tail -25 build.log | cut -c1-180 | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
           tail -30 build.log
           (cd out && sha256sum myos-*.iso) | sed 's/^/SHA-256: /' | tee -a "$GITHUB_STEP_SUMMARY"
